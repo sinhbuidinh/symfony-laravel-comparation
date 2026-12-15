@@ -1,0 +1,43 @@
+<?php
+
+use App\Kernel;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
+use PHPUnit\Framework\TestCase;
+use Symfony\Component\HttpFoundation\Request;
+
+#[RunTestsInSeparateProcesses]
+final class HealthTest extends TestCase
+{
+    private function assertHealth(string $path, string $status, int $code = 200): void
+    {
+        $kernel = new Kernel('test', false);
+        $request = Request::create('/health/'.$path);
+        $response = $kernel->handle($request);
+        $kernel->terminate($request, $response);
+        self::assertSame($code, $response->getStatusCode());
+        self::assertSame(json_encode(['status' => $status]), $response->getContent());
+    }
+
+    public function test_liveness(): void
+    {
+        $this->assertHealth('live', 'live');
+    }
+
+    public function test_readiness(): void
+    {
+        $this->assertHealth('ready', 'ready');
+    }
+
+    public function test_readiness_when_database_is_unavailable(): void
+    {
+        putenv('DB_HOST=127.0.0.1');
+        $_ENV['DB_HOST'] = $_SERVER['DB_HOST'] = '127.0.0.1';
+        $this->assertHealth('ready', 'unavailable', 503);
+    }
+
+    public function test_database_identity(): void
+    {
+        $pdo = new PDO('pgsql:host='.getenv('DB_HOST').';dbname='.getenv('DB_DATABASE'), getenv('DB_USERNAME'), getenv('DB_PASSWORD'));
+        self::assertSame('symfony:symfony', $pdo->query("SELECT current_database() || ':' || current_user")->fetchColumn());
+    }
+}

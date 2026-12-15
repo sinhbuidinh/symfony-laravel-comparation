@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+composer install --no-interaction --prefer-dist --no-progress
+if [ -f bootstrap/app.php ]; then
+    mkdir -p bootstrap/cache storage/framework/views storage/logs
+fi
+exec php -S 0.0.0.0:8000 public/index.php

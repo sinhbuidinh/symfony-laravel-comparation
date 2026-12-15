@@ -18,6 +18,64 @@ Pet project để triển khai cùng business requirements trên Symfony và Lar
 - Không kết luận framework tốt hơn chỉ dựa vào LOC hoặc benchmark đơn lẻ.
 - Mọi nhận xét trong comparison phải có evidence: code, test, command hoặc số đo.
 
+## Week 0 quick start
+
+Use Docker Compose v2+ with Linux containers, curl and a POSIX shell (Git Bash on Windows). Run from the repository root.
+
+```sh
+sh scripts/init.sh  # once per checkout, generates .env
+docker compose up --build --wait
+sh scripts/test-symfony.sh
+sh scripts/test-laravel.sh
+sh scripts/contract-tests.sh
+```
+
+Symfony listens on [8080](http://127.0.0.1:8080/health/ready) and Laravel on [8081](http://127.0.0.1:8081/health/ready). Both expose `GET /health/live` (200) and `GET /health/ready` (200 when PostgreSQL and Redis respond, otherwise 503). RabbitMQ is provisioned for later messaging work.
+
+Use `docker compose logs symfony laravel` to inspect startup. Run `docker compose exec symfony composer format` or substitute `laravel` to apply Pint. After Symfony configuration changes, clear the compiled container with `docker compose exec symfony php -r 'require "vendor/autoload.php"; (new Symfony\Component\Filesystem\Filesystem())->remove("var/cache/prod");'`.
+
+Stop with `docker compose down`. Keep the ignored `.env` with the persistent volumes. PostgreSQL and RabbitMQ initialize credentials on first boot. The blank `.env.example` lists required variables for manual setup.
+
+See the [foundation comparison](docs/architecture/comparisons/00-foundation.md) and [branch conventions](docs/implementation/git-workflow.md).
+
+## GitHub merge checks
+
+[Foundation](.github/workflows/foundation.yml) runs on pushes, pull requests and merge queue events. Separate Symfony and Laravel jobs validate Composer, lint PHP syntax, check Pint formatting, run PHPStan level 5 and run PHPUnit. Empty suites, risky tests and PHPUnit warnings fail the check. The HTTP contract job also checks behavior during Redis and PostgreSQL outages.
+
+Each app needs at least **80% line coverage** across its own `src/` directory, including untested files. PCOV measures code executed in the PHPUnit processes. Requests to a separate HTTP server do not contribute. See the job logs for percentages and the workflow artifacts for Clover XML reports. Change the threshold in [scripts/check-coverage.php](scripts/check-coverage.php).
+
+To reproduce the app checks locally, rebuild with `docker compose up -d --build --wait` and run `sh scripts/test-symfony.sh` and `sh scripts/test-laravel.sh`. Run `sh scripts/contract-tests.sh` for the healthy HTTP checks. The workflow runs outage checks on its own isolated stack.
+
+### Require checks before merging
+
+After the first successful GitHub Actions run, create an active branch ruleset under **Settings → Rules → Rulesets** targeting the default branch (`master` in this checkout). Enable **Require a pull request before merging** and **Require status checks to pass**. Add **PHP merge gate** from GitHub Actions, require the branch to be up to date, and save. The gate requires both application jobs and the contract job to succeed. Without a [required status check](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches), a failed workflow alone may still allow merging.
+
+## Editor setup
+
+Docker keeps dependencies in Linux volumes for fast PHP file access on Windows. After startup, run `sh scripts/sync-vendor.sh` in Git Bash to copy both dependency trees into the ignored local vendor folders for indexing. Repeat after Composer changes, optionally specifying one app with `sh scripts/sync-vendor.sh laravel`. The copy overwrites matching files and leaves removed packages behind. For a clean refresh, rename the local vendor folder first. Edits to these copies have no effect in Docker.
+
+For dependency changes, run Composer in the appropriate container, for example `docker compose exec symfony composer install`.
+
+### Review both apps in the current VS Code window
+
+If the repository root is already open, VS Code reads [.vscode/settings.json](.vscode/settings.json) automatically. After syncing dependencies, use **Developer: Reload Window** if the PHP index is stale. To switch an existing window to the repository root, run this command from the root directory.
+
+```powershell
+code --reuse-window .
+```
+
+### How the VS Code settings help navigation
+
+Both apps define `App\HealthController` and install their own copy of `PHPUnit\Framework\TestCase`. Each Docker container uses its own Composer autoloader. VS Code looks up definitions in the PHP extension's local index, which can contain both copies.
+
+| Setting | Purpose |
+| --- | --- |
+| `php.workspace.includePath` | Points DEVSENSE PHP Tools to both local PHPUnit source directories. Run `sh scripts/sync-vendor.sh` after dependency changes to refresh those files. |
+| `editor.gotoLocation.multipleDefinitions` | Opens the Peek panel when the extension returns multiple definitions so you can choose the relevant app. |
+| `workbench.editor.labelFormat` | Uses `medium` to show repository-relative paths in tabs so you can distinguish the two `HealthTest.php` files. |
+
+To check navigation, open `apps/symfony/tests/HealthTest.php` and press **F12** or **Ctrl+Click** on `TestCase` in `extends TestCase`. If Peek shows both copies, choose `apps/symfony/vendor/phpunit/phpunit/src/Framework/TestCase.php`. If no definition appears, verify that file exists locally and reload the window.
+
 ## Repository structure
 
 ```text
