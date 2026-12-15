@@ -26,11 +26,25 @@ Get-Content -Raw docs/api/demo.sql | docker compose exec -T laravel-db psql -v O
 ## Run in Postman
 
 1. In the desktop app, select **Import** and choose `docs/laravel/laravel.postman_collection.json`.
-2. Open **Laravel Workshop API** and choose **Run collection**. Keep all 18 requests in order and run one iteration. No environment or authentication is needed.
-3. All checks should pass, including the expected 409 at step 14. To send requests individually, start at step 1 and follow the same order. Avoid environment variables that override collection variables.
+2. Open **Laravel Workshop API** and choose **Run collection**. Keep all 32 requests in order. The collection supplies the local demo approval token.
+3. All checks should pass, including expected conflicts at steps 14 and 31 and denied approval at step 24. To send requests individually, start at step 1 and follow the same order. Avoid environment variables that override collection variables.
 4. To share changes, select the collection menu, choose **Export**, and save as Collection v2.1.
 
 Each run creates a unique customer and plate, then leaves a cancelled booking and its history. If interrupted after creation, send step 17 using the saved booking ID before restarting. For a new time window, edit `start`, `end` and `later` together in the collection. Use increasing UTC timestamps. Adjacent intervals can share an endpoint.
+
+## Work orders in Postman
+
+Apply migrations with `docker compose exec laravel php artisan migrate --force` and rerun the demo seed above before importing the updated collection. Use the demo token only locally.
+
+Steps 19-32 use the vehicle from step 5. The booking was cancelled, so step 19 creates a walk-in order. To link an active booking, add booking_id to the creation body before cancelling that booking. Successful writes save workOrderId and workOrderVersion. See the [transition matrix](../implementation/work-order-matrix.md) for exception paths and required fields.
+
+The run stops at WAITING_FOR_PAYMENT. To simulate billing locally, replace 123 with workOrderId and execute the following in the project shell.
+
+~~~bash
+docker compose exec -T laravel-db psql -U laravel -d laravel -c "INSERT INTO work_order_paid_invoices(work_order_id, invoice_ref) VALUES (123, 'demo-123')"
+~~~
+
+Duplicate step 31 outside the collection and change its expected response to 200. Send it once to complete the order. Step 20 now returns COMPLETED. The original step 32 assertion covers the pre-payment history.
 
 ## Run with cURL
 

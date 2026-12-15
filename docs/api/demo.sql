@@ -1,4 +1,8 @@
 BEGIN;
+-- Local Postman fixture only. Never load this credential in production.
+INSERT INTO work_order_approvers (actor_id, token_hash)
+VALUES (900001, encode(sha256('local-work-order-demo'::bytea), 'hex'))
+ON CONFLICT DO NOTHING;
 INSERT INTO services (id, code, name, base_price) OVERRIDING SYSTEM VALUE
 VALUES (900001, 'DEMO-INSPECT', 'Demo inspection', 50)
 ON CONFLICT DO NOTHING;

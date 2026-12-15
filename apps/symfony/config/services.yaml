@@ -1,4 +1,8 @@
 services:
+  App\WorkOrderRepository: ~
+  App\WorkOrderController:
+    autowire: true
+    tags: [controller.service_arguments]
   App\BookingRepository: ~
   App\BookingController:
     autowire: true

@@ -1,3 +1,23 @@
+work_order_orders:
+  path: /api/work-orders
+  methods: [GET, POST]
+  controller: App\WorkOrderController::orders
+work_order_detail:
+  path: /api/work-orders/{id}
+  methods: [GET]
+  controller: App\WorkOrderController::detail
+work_order_history:
+  path: /api/work-orders/{id}/history
+  methods: [GET]
+  controller: App\WorkOrderController::history
+work_order_assign:
+  path: /api/work-orders/{id}/assignments
+  methods: [POST]
+  controller: App\WorkOrderController::assign
+work_order_transition:
+  path: /api/work-orders/{id}/transitions
+  methods: [POST]
+  controller: App\WorkOrderController::transition
 bookings:
   path: /api/bookings
   methods: [GET, POST]

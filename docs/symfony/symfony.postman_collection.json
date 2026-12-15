@@ -2,7 +2,7 @@
   "info": {
     "name": "Symfony Workshop API",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
-    "description": "Seed docs/api/demo.sql once. Run in order against the local Symfony app. Step 14 expects a conflict."
+    "description": "Migrate and seed docs/api/demo.sql locally. Run in order. Payment is intentionally blocked until the README settlement step."
   },
   "variable": [
     {
@@ -53,6 +53,21 @@
     {
       "key": "later",
       "value": "2031-05-06T11:00:00Z",
+      "type": "string"
+    },
+    {
+      "key": "workOrderId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "workOrderVersion",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "approverToken",
+      "value": "local-work-order-demo",
       "type": "string"
     }
   ],
@@ -605,6 +620,517 @@
             "exec": [
               "pm.test(\"HTTP 200\", function () { pm.response.to.have.status(200); });",
               "pm.test(\"Availability is true\", function () { pm.expect(pm.response.json().available).to.equal(true); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19. Create walk-in work order",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/work-orders",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"actor_id\": 900001,\n  \"vehicle_id\": \"{{vehicleId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));",
+              "pm.test(\"Order state\", () => pm.expect(pm.response.json().status).to.equal(\"DRAFT\"));",
+              "pm.collectionVariables.set(\"workOrderId\", pm.response.json().id);",
+              "pm.collectionVariables.set(\"workOrderVersion\", pm.response.json().version);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20. Read work order",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/work-orders/{{workOrderId}}",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "21. Search drafts",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/work-orders?vehicle_id={{vehicleId}}&status=DRAFT",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "22. Inspect",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/work-orders/{{workOrderId}}/transitions",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"actor_id\": 900001,\n  \"version\": \"{{workOrderVersion}}\",\n  \"status\": \"INSPECTING\",\n  \"findings\": \"Worn belt\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Order state\", () => pm.expect(pm.response.json().status).to.equal(\"INSPECTING\"));",
+              "pm.collectionVariables.set(\"workOrderId\", pm.response.json().id);",
+              "pm.collectionVariables.set(\"workOrderVersion\", pm.response.json().version);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "23. Request approval",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/work-orders/{{workOrderId}}/transitions",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"actor_id\": 900001,\n  \"version\": \"{{workOrderVersion}}\",\n  \"status\": \"WAITING_FOR_APPROVAL\",\n  \"estimate\": [\n    {\n      \"name\": \"Replace belt\",\n      \"amount_cents\": 5000\n    }\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Order state\", () => pm.expect(pm.response.json().status).to.equal(\"WAITING_FOR_APPROVAL\"));",
+              "pm.collectionVariables.set(\"workOrderId\", pm.response.json().id);",
+              "pm.collectionVariables.set(\"workOrderVersion\", pm.response.json().version);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "24. Reject unsigned approval",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/work-orders/{{workOrderId}}/transitions",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"actor_id\": 900001,\n  \"version\": \"{{workOrderVersion}}\",\n  \"status\": \"APPROVED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 403\", () => pm.response.to.have.status(403));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "25. Approve estimate",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/work-orders/{{workOrderId}}/transitions",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "key": "Authorization",
+            "value": "Bearer {{approverToken}}"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"actor_id\": 900001,\n  \"version\": \"{{workOrderVersion}}\",\n  \"status\": \"APPROVED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Order state\", () => pm.expect(pm.response.json().status).to.equal(\"APPROVED\"));",
+              "pm.collectionVariables.set(\"workOrderId\", pm.response.json().id);",
+              "pm.collectionVariables.set(\"workOrderVersion\", pm.response.json().version);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "26. Assign mechanic",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/work-orders/{{workOrderId}}/assignments",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"actor_id\": 900001,\n  \"version\": \"{{workOrderVersion}}\",\n  \"mechanic_id\": \"{{mechanicId}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Order state\", () => pm.expect(pm.response.json().status).to.equal(\"APPROVED\"));",
+              "pm.collectionVariables.set(\"workOrderId\", pm.response.json().id);",
+              "pm.collectionVariables.set(\"workOrderVersion\", pm.response.json().version);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "27. Start repairs",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/work-orders/{{workOrderId}}/transitions",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"actor_id\": 900001,\n  \"version\": \"{{workOrderVersion}}\",\n  \"status\": \"IN_PROGRESS\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Order state\", () => pm.expect(pm.response.json().status).to.equal(\"IN_PROGRESS\"));",
+              "pm.collectionVariables.set(\"workOrderId\", pm.response.json().id);",
+              "pm.collectionVariables.set(\"workOrderVersion\", pm.response.json().version);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "28. Hold for parts",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/work-orders/{{workOrderId}}/transitions",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"actor_id\": 900001,\n  \"version\": \"{{workOrderVersion}}\",\n  \"status\": \"ON_HOLD\",\n  \"reason\": \"Waiting for belt\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Order state\", () => pm.expect(pm.response.json().status).to.equal(\"ON_HOLD\"));",
+              "pm.collectionVariables.set(\"workOrderId\", pm.response.json().id);",
+              "pm.collectionVariables.set(\"workOrderVersion\", pm.response.json().version);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "29. Resume",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/work-orders/{{workOrderId}}/transitions",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"actor_id\": 900001,\n  \"version\": \"{{workOrderVersion}}\",\n  \"status\": \"IN_PROGRESS\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Order state\", () => pm.expect(pm.response.json().status).to.equal(\"IN_PROGRESS\"));",
+              "pm.collectionVariables.set(\"workOrderId\", pm.response.json().id);",
+              "pm.collectionVariables.set(\"workOrderVersion\", pm.response.json().version);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "30. Finish repairs",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/work-orders/{{workOrderId}}/transitions",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"actor_id\": 900001,\n  \"version\": \"{{workOrderVersion}}\",\n  \"status\": \"WAITING_FOR_PAYMENT\",\n  \"completed_items\": [\n    \"Replace belt\"\n  ]\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Order state\", () => pm.expect(pm.response.json().status).to.equal(\"WAITING_FOR_PAYMENT\"));",
+              "pm.collectionVariables.set(\"workOrderId\", pm.response.json().id);",
+              "pm.collectionVariables.set(\"workOrderVersion\", pm.response.json().version);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "31. Block completion before settlement",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/api/work-orders/{{workOrderId}}/transitions",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"actor_id\": 900001,\n  \"version\": \"{{workOrderVersion}}\",\n  \"status\": \"COMPLETED\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "32. Check transition history",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/work-orders/{{workOrderId}}/history",
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Ordered history\", () => pm.expect(pm.response.json().map(row => row.new_status)).to.eql([\"DRAFT\",\"INSPECTING\",\"WAITING_FOR_APPROVAL\",\"APPROVED\",\"IN_PROGRESS\",\"ON_HOLD\",\"IN_PROGRESS\",\"WAITING_FOR_PAYMENT\"]));"
             ]
           }
         }
