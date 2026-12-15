@@ -1,5 +1,6 @@
 <?php
 
+use App\BookingController;
 use App\HealthController;
 use App\WorkshopController;
 use Illuminate\Foundation\Application;
@@ -7,6 +8,11 @@ use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(using: function () {
+        Route::match(['GET', 'POST'], '/api/bookings', [BookingController::class, 'bookings']);
+        Route::match(['GET'], '/api/bookings/{id}', [BookingController::class, 'bookings']);
+        Route::match(['POST'], '/api/bookings/{id}/cancel', [BookingController::class, 'cancel']);
+        Route::match(['POST'], '/api/bookings/{id}/reschedule', [BookingController::class, 'reschedule']);
+        Route::match(['GET'], '/api/mechanics/{id}/availability', [BookingController::class, 'availability']);
         Route::get('/health/live', [HealthController::class, 'live']);
         Route::get('/health/ready', [HealthController::class, 'ready']);
         Route::match(['GET', 'POST'], '/api/customers', [WorkshopController::class, 'customers']);

@@ -1,5 +1,7 @@
 <?php
 
+use App\Booking;
+use App\BookingRepository;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -18,6 +20,101 @@ final class WorkshopTest extends TestCase
         self::assertSame($status, $response->getStatusCode(), $method.' '.$path.' '.$response->getContent());
 
         return json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    public function test_booking_lifecycle(): void
+    {
+        $dsn = 'pgsql:host='.getenv('DB_HOST').';dbname='.getenv('DB_DATABASE');
+        $db = new PDO($dsn, getenv('DB_USERNAME'), getenv('DB_PASSWORD'));
+        $token = bin2hex(random_bytes(6));
+        $service = $db->query("INSERT INTO services(code,name) VALUES ('$token','Inspection') RETURNING id")->fetchColumn();
+        $mechanic = $db->query("INSERT INTO mechanics(name) VALUES ('$token') RETURNING id")->fetchColumn();
+        $customer = $this->api('POST', 'customers', 201, ['name' => 'Alice', 'phone' => '12345', 'email' => $token.'@example.org'])['id'];
+        try {
+            $vehicle = $this->api('POST', "customers/$customer/vehicles", 201, ['plate_number' => $token, 'make' => 'Honda', 'model' => 'City', 'year' => 2020])['id'];
+            $base = ['customer_id' => $customer, 'vehicle_id' => $vehicle, 'service_id' => $service, 'mechanic_id' => $mechanic];
+            $slot = ['starts_at' => '2030-01-01T09:00:00Z', 'ends_at' => '2030-01-01T10:00:00Z'];
+            $next = ['starts_at' => $slot['ends_at'], 'ends_at' => '2030-01-01T11:00:00Z'];
+            $url = "mechanics/$mechanic/availability?".http_build_query($slot);
+            self::assertTrue($this->api('GET', $url, 200)['available']);
+            $this->api('POST', 'bookings', 422, ['customer_id' => $customer + 1] + $base + $slot);
+            $this->api('POST', 'bookings', 422, ['ends_at' => $slot['starts_at']] + $base + $slot);
+            $this->api('POST', 'bookings', 422, ['starts_at' => 'tomorrow'] + $base + $slot);
+            $this->api('POST', 'bookings', 422, ['mechanic_id' => $mechanic + 10000] + $base + $slot);
+            $first = $this->api('POST', 'bookings', 201, $base + $slot);
+            $id = $first['id'];
+            self::assertSame($first, $this->api('GET', "bookings/$id", 200));
+            self::assertFalse($this->api('GET', $url, 200)['available']);
+            $this->api('POST', 'bookings', 409, $base + $slot);
+            $second = $this->api('POST', 'bookings', 201, $base + $next)['id'];
+            $this->api('POST', "bookings/$id/reschedule", 409, $next);
+            $this->api('POST', "bookings/$second/cancel", 422, ['reason' => ' ']);
+            $this->api('POST', "bookings/$second/cancel", 200, ['reason' => 'Unavailable']);
+            $this->api('POST', "bookings/$second/reschedule", 409, $slot);
+            $this->api('POST', "bookings/$id/reschedule", 200, $next);
+            self::assertTrue($this->api('GET', $url, 200)['available']);
+            $result = $this->api('GET', "bookings?date=2030-01-01&status=active&customer_id=$customer&mechanic_id=$mechanic&per_page=1", 200);
+            self::assertSame(1, $result['meta']['total']);
+            self::assertSame($id, $result['data'][0]['id']);
+            $this->api('GET', 'bookings?date=2030-02-30', 422);
+            $this->api('GET', 'bookings/'.PHP_INT_MAX, 404);
+            self::assertSame(2, $db->query("SELECT count(*) FROM booking_histories WHERE booking_id=$id")->fetchColumn());
+            self::assertSame(3, $db->query("SELECT count(*) FROM outbox_messages WHERE payload->>'service_id'='$service'")->fetchColumn());
+
+            $repo = new BookingRepository;
+            try {
+                $repo->transaction(function () use ($repo, $base, $slot) {
+                    $repo->save(new Booking($base + $slot + ['status' => 'active']));
+                    throw new RuntimeException('history failure');
+                });
+                self::fail();
+            } catch (RuntimeException $e) {
+                self::assertSame('history failure', $e->getMessage());
+            }
+            self::assertTrue($this->api('GET', $url, 200)['available']);
+            $this->assertConcurrentWritesBlocked($db, $dsn, $id, $second);
+            $unassigned = $this->api('POST', 'bookings', 201, ['mechanic_id' => null] + $base + $next);
+            self::assertNull($unassigned['mechanic_id']);
+            $this->api('POST', "bookings/$id/reschedule", 200, array_intersect_key($unassigned, $slot));
+        } finally {
+            if ($db->inTransaction()) {
+                $db->rollBack();
+            }
+            $db->exec("DELETE FROM outbox_messages WHERE payload->>'service_id'='$service';
+                DELETE FROM booking_histories WHERE booking_id IN (SELECT id FROM bookings WHERE service_id=$service);
+                DELETE FROM bookings WHERE service_id=$service;
+                DELETE FROM vehicles WHERE customer_id=$customer;
+                DELETE FROM customers WHERE id=$customer;
+                DELETE FROM services WHERE id=$service;
+                DELETE FROM mechanics WHERE id=$mechanic");
+        }
+    }
+
+    private function assertConcurrentWritesBlocked(PDO $db, string $dsn, int $id, int $second): void
+    {
+        $other = new PDO($dsn, getenv('DB_USERNAME'), getenv('DB_PASSWORD'));
+        $other->exec("SET lock_timeout='150ms'");
+        $insert = "INSERT INTO bookings(customer_id,vehicle_id,service_id,mechanic_id,starts_at,ends_at,status)
+            SELECT customer_id,vehicle_id,service_id,mechanic_id,'2030-01-01 12:00Z','2030-01-01 13:00Z','active' FROM bookings WHERE id=$id";
+        $move = "UPDATE bookings SET starts_at='2030-01-01 12:00Z',ends_at='2030-01-01 13:00Z' WHERE id=";
+        $db->exec("UPDATE bookings SET status='active',starts_at='2030-01-01 14:00Z',ends_at='2030-01-01 15:00Z' WHERE id=$second");
+        $races = [
+            [$insert, $insert],
+            [$move.$id, $move.$second],
+            ["UPDATE bookings SET status='cancelled' WHERE id=$id", "SELECT * FROM bookings WHERE id=$id FOR UPDATE"],
+        ];
+        foreach ($races as [$first, $competing]) {
+            $db->beginTransaction();
+            $db->exec($first);
+            try {
+                $other->exec($competing);
+                self::fail('Concurrent write should wait for the first transaction');
+            } catch (PDOException $e) {
+                self::assertSame('55P03', $e->getCode());
+            } finally {
+                $db->rollBack();
+            }
+        }
     }
 
     public function test_customer_and_vehicle_lifecycle(): void

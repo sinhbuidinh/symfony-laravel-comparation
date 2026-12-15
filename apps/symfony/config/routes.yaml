@@ -1,3 +1,23 @@
+bookings:
+  path: /api/bookings
+  methods: [GET, POST]
+  controller: App\BookingController::bookings
+booking:
+  path: /api/bookings/{id}
+  methods: [GET]
+  controller: App\BookingController::bookings
+cancel:
+  path: /api/bookings/{id}/cancel
+  methods: [POST]
+  controller: App\BookingController::cancel
+reschedule:
+  path: /api/bookings/{id}/reschedule
+  methods: [POST]
+  controller: App\BookingController::reschedule
+availability:
+  path: /api/mechanics/{id}/availability
+  methods: [GET]
+  controller: App\BookingController::availability
 live:
   path: /health/live
   methods: [GET]

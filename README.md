@@ -30,6 +30,12 @@ sh scripts/test-laravel.sh
 sh scripts/contract-tests.sh
 ```
 
+## Try the API with Postman or cURL
+
+Follow the [Laravel guide](docs/laravel/README.md) or [Symfony guide](docs/symfony/README.md).
+Each includes a Postman collection, demo catalogue setup and a cURL walkthrough
+from customer registration to booking cancellation.
+
 ## Database migrations
 
 The app containers apply pending migrations at startup. Rebuild with

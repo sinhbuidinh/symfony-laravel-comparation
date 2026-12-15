@@ -127,17 +127,70 @@ paths:
   /api/bookings:
     post:
       summary: Create booking
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer_id, vehicle_id, service_id, starts_at, ends_at]
+              properties:
+                customer_id: { type: integer, minimum: 1 }
+                vehicle_id: { type: integer, minimum: 1 }
+                service_id: { type: integer, minimum: 1 }
+                starts_at: { type: string, format: date-time }
+                ends_at: { type: string, format: date-time }
+                mechanic_id: { type: [integer, "null"], minimum: 1 }
+                actor_id: { type: integer, minimum: 1 }
+                reason: { type: string, minLength: 1 }
       responses:
         "201": { description: Booking created }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
     get:
       summary: Search bookings
+      parameters:
+        - { in: query, name: status, schema: { type: string, enum: [active, cancelled] } }
+        - { in: query, name: date, description: UTC start date, schema: { type: string, format: date } }
+        - { in: query, name: customer_id, schema: { type: integer, minimum: 1 } }
+        - { in: query, name: mechanic_id, schema: { type: integer, minimum: 1 } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: per_page, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
         "200": { description: Paginated bookings }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /api/bookings/{bookingId}:
+    get:
+      summary: Get booking
+      parameters:
+        - { in: path, name: bookingId, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200": { description: Booking details }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /api/mechanics/{mechanicId}/availability:
+    get:
+      summary: Check mechanic availability for a half-open interval
+      parameters:
+        - { in: path, name: mechanicId, required: true, schema: { type: integer, minimum: 1 } }
+        - { in: query, name: starts_at, required: true, schema: { type: string, format: date-time } }
+        - { in: query, name: ends_at, required: true, schema: { type: string, format: date-time } }
+      responses:
+        "200": { description: Object with boolean available }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /api/bookings/{bookingId}/cancel:
     post:
       summary: Cancel booking
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1 }
+                actor_id: { type: integer, minimum: 1 }
       parameters:
         - in: path
           name: bookingId
@@ -145,10 +198,24 @@ paths:
           schema: { type: string }
       responses:
         "200": { description: Booking cancelled }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
         "409": { $ref: "#/components/responses/Conflict" }
   /api/bookings/{bookingId}/reschedule:
     post:
       summary: Reschedule booking
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [starts_at, ends_at]
+              properties:
+                starts_at: { type: string, format: date-time }
+                ends_at: { type: string, format: date-time }
+                actor_id: { type: integer, minimum: 1 }
+                reason: { type: string, minLength: 1 }
       parameters:
         - in: path
           name: bookingId
@@ -156,6 +223,8 @@ paths:
           schema: { type: string }
       responses:
         "200": { description: Booking rescheduled }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
         "409": { $ref: "#/components/responses/Conflict" }
   /api/work-orders:
     post:
