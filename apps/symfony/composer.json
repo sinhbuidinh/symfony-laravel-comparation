@@ -8,7 +8,9 @@
         "ext-pdo_pgsql": "*",
         "predis/predis": "^3.0",
         "symfony/framework-bundle": "7.4.*",
-        "symfony/yaml": "7.4.*"
+        "symfony/yaml": "7.4.*",
+        "doctrine/doctrine-bundle": "^3.4",
+        "doctrine/doctrine-migrations-bundle": "^4.0"
     },
     "require-dev": {
         "phpunit/phpunit": "^12.0",
@@ -27,6 +29,7 @@
     },
     "scripts": {
         "test": "phpunit tests",
+        "coverage": "sh /scripts/coverage.sh",
         "analyse": "phpstan analyse --level=5 src tests",
         "format": "pint src tests public config"
     }

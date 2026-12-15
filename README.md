@@ -30,6 +30,31 @@ sh scripts/test-laravel.sh
 sh scripts/contract-tests.sh
 ```
 
+## Database migrations
+
+The app containers apply pending migrations at startup. Rebuild with
+`docker compose up -d --build --wait` when upgrading from the old SQL runner.
+If an existing Symfony cache predates Console, rename the generated
+`apps/symfony/var/cache/prod` and `test` directories before rebuilding.
+
+Run these commands from the repository root to apply changes and check history.
+
+```sh
+docker compose exec symfony php bin/console doctrine:migrations:migrate --no-interaction
+docker compose exec symfony php bin/console doctrine:migrations:status
+docker compose exec laravel php artisan migrate --force
+docker compose exec laravel php artisan migrate:status
+```
+
+Generate new migrations with `docker compose exec symfony php bin/console doctrine:migrations:generate`
+or `docker compose exec laravel php artisan make:migration add_example_to_customers_table`.
+Edit the generated files in `apps/symfony/migrations` and `apps/laravel/database/migrations`.
+
+The baseline assumes any existing customer and vehicle tables match the original
+SQL schema. It adopts them without rewriting rows. **Rolling back the baseline
+drops both tables and their data**, including adopted tables. Use a disposable
+database for rollback tests.
+
 Symfony listens on [8080](http://127.0.0.1:8080/health/ready) and Laravel on [8081](http://127.0.0.1:8081/health/ready). Both expose `GET /health/live` (200) and `GET /health/ready` (200 when PostgreSQL and Redis respond, otherwise 503). RabbitMQ is provisioned for later messaging work.
 
 Use `docker compose logs symfony laravel` to inspect startup. Run `docker compose exec symfony composer format` or substitute `laravel` to apply Pint. After Symfony configuration changes, clear the compiled container with `docker compose exec symfony php -r 'require "vendor/autoload.php"; (new Symfony\Component\Filesystem\Filesystem())->remove("var/cache/prod");'`.
@@ -37,6 +62,18 @@ Use `docker compose logs symfony laravel` to inspect startup. Run `docker compos
 Stop with `docker compose down`. Keep the ignored `.env` with the persistent volumes. PostgreSQL and RabbitMQ initialize credentials on first boot. The blank `.env.example` lists required variables for manual setup.
 
 See the [foundation comparison](docs/architecture/comparisons/00-foundation.md) and [branch conventions](docs/implementation/git-workflow.md).
+
+## Local code coverage
+
+Run these commands from the repository root. The first command picks up the shared scripts mount for existing containers.
+
+```sh
+docker compose up -d --wait laravel symfony
+docker compose exec laravel composer coverage
+docker compose exec symfony composer coverage
+```
+
+Each command runs PHPUnit, prints line coverage and fails below 80%. The Clover report is stored at `/tmp/coverage.xml` inside each app container.
 
 ## GitHub merge checks
 

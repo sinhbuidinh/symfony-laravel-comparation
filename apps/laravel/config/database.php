@@ -2,6 +2,7 @@
 
 return [
     'default' => 'pgsql',
+    'migrations' => ['table' => 'migrations'],
     'connections' => [
         'pgsql' => [
             'driver' => 'pgsql',

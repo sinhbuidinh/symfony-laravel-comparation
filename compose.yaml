@@ -51,6 +51,7 @@ services:
     ports: ["127.0.0.1:8080:8000"]
     volumes:
       - ./apps/symfony:/app
+      - ./scripts:/scripts:ro
       - symfony-vendor:/app/vendor
     depends_on:
       symfony-db: {condition: service_healthy}
@@ -75,6 +76,7 @@ services:
     ports: ["127.0.0.1:8081:8000"]
     volumes:
       - ./apps/laravel:/app
+      - ./scripts:/scripts:ro
       - laravel-vendor:/app/vendor
     depends_on:
       laravel-db: {condition: service_healthy}

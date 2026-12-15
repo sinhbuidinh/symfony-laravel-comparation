@@ -1,3 +1,7 @@
 services:
+  App\WorkshopRepository: ~
+  App\WorkshopController:
+    autowire: true
+    tags: [controller.service_arguments]
   App\HealthController:
     tags: [controller.service_arguments]

@@ -6,3 +6,19 @@ ready:
   path: /health/ready
   methods: [GET]
   controller: App\HealthController::ready
+customers:
+  path: /api/customers
+  methods: [GET, POST]
+  controller: App\WorkshopController::customers
+customer:
+  path: /api/customers/{id}
+  methods: [GET, PATCH]
+  controller: App\WorkshopController::customer
+vehicles:
+  path: /api/customers/{id}/vehicles
+  methods: [GET, POST]
+  controller: App\WorkshopController::vehicles
+vehicle:
+  path: /api/vehicles/{id}
+  methods: [GET, PATCH]
+  controller: App\WorkshopController::vehicle

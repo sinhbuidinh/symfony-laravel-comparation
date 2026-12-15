@@ -50,7 +50,8 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
       responses:
         "200":
-          description: Paginated customers
+          description: Customers ordered by ascending ID in data with page, per_page and total in meta
+        "422": { $ref: "#/components/responses/ValidationError" }
   /api/customers/{customerId}:
     parameters:
       - in: path
@@ -64,8 +65,15 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
     patch:
       summary: Update customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomerFields" }
       responses:
         "200": { description: Customer updated }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
   /api/customers/{customerId}/vehicles:
     parameters:
@@ -75,10 +83,47 @@ paths:
         schema: { type: string }
     post:
       summary: Add vehicle to customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleFields"
+              required: [plate_number, make, model, year]
       responses:
         "201": { description: Vehicle created }
+        "422": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+    get:
+      summary: List vehicles by ascending ID
+      parameters:
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: per_page, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200": { description: "Vehicle array in data with page, per_page and total in meta" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /api/vehicles/{vehicleId}:
+    parameters:
+      - { in: path, name: vehicleId, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      summary: Get vehicle
+      responses:
+        "200": { description: Vehicle detail including id and customer_id }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      summary: Update vehicle without changing ownership
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VehicleFields" }
+      responses:
+        "200": { description: Vehicle updated }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /api/bookings:
     post:
       summary: Create booking
@@ -169,12 +214,27 @@ paths:
 components:
   schemas:
     CreateCustomerRequest:
-      type: object
+      $ref: "#/components/schemas/CustomerFields"
       required: [name, email, phone]
+    CustomerFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
       properties:
         name: { type: string, minLength: 1, maxLength: 150 }
-        email: { type: string, format: email }
+        email: { type: string, format: email, maxLength: 254, description: Unique after trimming and lowercasing }
         phone: { type: string, minLength: 5, maxLength: 30 }
+    VehicleFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        plate_number:
+          type: string
+          description: Unique across customers. Uppercase ASCII letters and digits only after removing whitespace, periods and hyphens. Normalized length 1 to 20.
+        make: { type: string, minLength: 1, maxLength: 100 }
+        model: { type: string, minLength: 1, maxLength: 100 }
+        year: { type: integer, minimum: 1886, description: At most next calendar year }
     Error:
       type: object
       required: [type, message]
