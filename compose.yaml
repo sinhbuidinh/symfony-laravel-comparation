@@ -1,0 +1,95 @@
+x-app: &app
+  build: ./infrastructure
+  healthcheck:
+    test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/health/ready"]
+    interval: 5s
+    timeout: 4s
+    start_period: 180s
+    retries: 5
+
+x-db: &db
+  image: postgres:16-alpine
+  healthcheck:
+    test: ["CMD-SHELL", "pg_isready -h localhost -U $$POSTGRES_USER"]
+    interval: 3s
+    timeout: 3s
+    retries: 20
+
+services:
+  redis:
+    image: redis:7-alpine
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 3s
+      timeout: 3s
+      retries: 10
+  rabbitmq:
+    image: rabbitmq:4-alpine
+    hostname: rabbitmq
+    environment:
+      RABBITMQ_DEFAULT_USER: workshop
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:?Run scripts/init.sh}
+    volumes: [rabbit-data:/var/lib/rabbitmq]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 8s
+      retries: 12
+
+  symfony-db:
+    <<: *db
+    environment:
+      POSTGRES_USER: symfony
+      POSTGRES_DB: symfony
+      POSTGRES_PASSWORD: ${SYMFONY_DB_PASSWORD:?Run scripts/init.sh}
+    volumes: [symfony-data:/var/lib/postgresql/data]
+  symfony:
+    <<: *app
+    ports: ["127.0.0.1:8080:8000"]
+    volumes:
+      - ./apps/symfony:/app
+      - symfony-vendor:/app/vendor
+    depends_on:
+      symfony-db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    environment:
+      DB_HOST: symfony-db
+      DB_DATABASE: symfony
+      DB_USERNAME: symfony
+      DB_PASSWORD: ${SYMFONY_DB_PASSWORD:?Run scripts/init.sh}
+      REDIS_HOST: redis
+      REDIS_DB: "0"
+
+  laravel-db:
+    <<: *db
+    environment:
+      POSTGRES_USER: laravel
+      POSTGRES_DB: laravel
+      POSTGRES_PASSWORD: ${LARAVEL_DB_PASSWORD:?Run scripts/init.sh}
+    volumes: [laravel-data:/var/lib/postgresql/data]
+  laravel:
+    <<: *app
+    ports: ["127.0.0.1:8081:8000"]
+    volumes:
+      - ./apps/laravel:/app
+      - laravel-vendor:/app/vendor
+    depends_on:
+      laravel-db: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    environment:
+      DB_HOST: laravel-db
+      DB_DATABASE: laravel
+      DB_USERNAME: laravel
+      DB_PASSWORD: ${LARAVEL_DB_PASSWORD:?Run scripts/init.sh}
+      REDIS_HOST: redis
+      REDIS_DB: "1"
+      APP_KEY: ${LARAVEL_APP_KEY:?Run scripts/init.sh}
+
+volumes:
+  symfony-data:
+  laravel-data:
+  redis-data:
+  rabbit-data:
+  symfony-vendor:
+  laravel-vendor:

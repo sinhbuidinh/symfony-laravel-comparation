@@ -1,0 +1,11 @@
+{
+    // DEVSENSE indexes local PHPUnit declarations copied by scripts/sync-vendor.sh.
+    "php.workspace.includePath": [
+        "apps/symfony/vendor/phpunit/phpunit/src",
+        "apps/laravel/vendor/phpunit/phpunit/src"
+    ],
+    // Let reviewers choose the app when PHP Tools returns multiple definitions.
+    "editor.gotoLocation.multipleDefinitions": "peek",
+    // Show paths relative to the repository so matching filenames are easier to distinguish.
+    "workbench.editor.labelFormat": "medium"
+}

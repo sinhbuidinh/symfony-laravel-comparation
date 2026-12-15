@@ -1,0 +1,8 @@
+live:
+  path: /health/live
+  methods: [GET]
+  controller: App\HealthController::live
+ready:
+  path: /health/ready
+  methods: [GET]
+  controller: App\HealthController::ready
