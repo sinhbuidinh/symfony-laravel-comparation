@@ -1,5 +1,7 @@
 x-app: &app
   build: ./infrastructure
+  # Stopped services lose their Docker DNS records. Bound lookups during readiness probes.
+  dns_opt: ["timeout:1", "attempts:1"]
   healthcheck:
     test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8000/health/ready"]
     interval: 5s
@@ -79,6 +81,7 @@ services:
       redis: {condition: service_healthy}
     environment:
       DB_HOST: laravel-db
+      PGCONNECT_TIMEOUT: "2"
       DB_DATABASE: laravel
       DB_USERNAME: laravel
       DB_PASSWORD: ${LARAVEL_DB_PASSWORD:?Run scripts/init.sh}

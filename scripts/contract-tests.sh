@@ -1,7 +1,13 @@
 #!/bin/sh
 set -eu
+timeout=6
+# A stopped dependency can trigger DNS retries and queue probes on PHP's single worker.
+if [ "${1:-}" = "--unavailable" ]; then
+    timeout=15
+fi
 check() {
-    actual=$(curl -sS --max-time 6 -w '%{http_code}' "$base/health/$1")
+    echo "Checking $base/health/$1 (expected $3 $2)"
+    actual=$(curl -sS --max-time "$timeout" -w '%{http_code}' "$base/health/$1")
     expected="{\"status\":\"$2\"}$3"
     if [ "$actual" != "$expected" ]; then
         echo "$base/health/$1 expected $expected, got $actual" >&2

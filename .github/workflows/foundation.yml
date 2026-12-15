@@ -36,10 +36,16 @@ jobs:
       - run: sh scripts/init.sh
       - run: docker compose up --build --wait
       - run: sh scripts/contract-tests.sh
-      - run: |
+      - name: Check readiness during Redis outage
+        run: |
           docker compose stop redis
           sh scripts/contract-tests.sh --unavailable
+      - name: Verify Redis recovery
+        run: |
           docker compose up --wait redis
+          sh scripts/contract-tests.sh
+      - name: Check readiness during PostgreSQL outage
+        run: |
           docker compose stop symfony-db laravel-db
           sh scripts/contract-tests.sh --unavailable
   gate:
@@ -50,5 +56,5 @@ jobs:
     steps:
       - name: Require both PHP suites and HTTP contracts
         run: |
-          test "${{ needs.test.result }}" = success
-          test "${{ needs.contract.result }}" = success
+          echo "PHP suites=${{ needs.test.result }} HTTP contracts=${{ needs.contract.result }}"
+          test "${{ needs.test.result }}" = success && test "${{ needs.contract.result }}" = success
