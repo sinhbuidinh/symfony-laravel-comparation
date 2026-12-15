@@ -1,0 +1,207 @@
+openapi: 3.1.0
+info:
+  title: Auto Workshop Management API
+  version: 1.0.0
+  description: Shared API contract implemented by Symfony and Laravel applications.
+servers:
+  - url: http://localhost:8080
+paths:
+  /health/live:
+    get:
+      summary: Liveness check
+      responses:
+        "200":
+          description: Application process is alive
+  /health/ready:
+    get:
+      summary: Readiness check
+      responses:
+        "200":
+          description: Required dependencies are ready
+        "503":
+          description: One or more required dependencies are unavailable
+  /api/customers:
+    post:
+      summary: Create customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/CreateCustomerRequest"
+      responses:
+        "201":
+          description: Customer created
+        "422":
+          $ref: "#/components/responses/ValidationError"
+        "409":
+          $ref: "#/components/responses/Conflict"
+    get:
+      summary: Search customers
+      parameters:
+        - in: query
+          name: q
+          schema: { type: string }
+        - in: query
+          name: page
+          schema: { type: integer, minimum: 1, default: 1 }
+        - in: query
+          name: per_page
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        "200":
+          description: Paginated customers
+  /api/customers/{customerId}:
+    parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema: { type: string }
+    get:
+      summary: Get customer
+      responses:
+        "200": { description: Customer detail }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      summary: Update customer
+      responses:
+        "200": { description: Customer updated }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /api/customers/{customerId}/vehicles:
+    parameters:
+      - in: path
+        name: customerId
+        required: true
+        schema: { type: string }
+    post:
+      summary: Add vehicle to customer
+      responses:
+        "201": { description: Vehicle created }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/bookings:
+    post:
+      summary: Create booking
+      responses:
+        "201": { description: Booking created }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+    get:
+      summary: Search bookings
+      responses:
+        "200": { description: Paginated bookings }
+  /api/bookings/{bookingId}/cancel:
+    post:
+      summary: Cancel booking
+      parameters:
+        - in: path
+          name: bookingId
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Booking cancelled }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/bookings/{bookingId}/reschedule:
+    post:
+      summary: Reschedule booking
+      parameters:
+        - in: path
+          name: bookingId
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Booking rescheduled }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/work-orders:
+    post:
+      summary: Create work order
+      responses:
+        "201": { description: Work order created }
+  /api/work-orders/{workOrderId}/transitions:
+    post:
+      summary: Execute work order transition
+      parameters:
+        - in: path
+          name: workOrderId
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Transition executed }
+        "403": { description: Actor is not authorized }
+        "409": { $ref: "#/components/responses/Conflict" }
+  /api/work-orders/{workOrderId}/history:
+    get:
+      summary: Get work order history
+      parameters:
+        - in: path
+          name: workOrderId
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Ordered transition history }
+  /api/invoices/{invoiceId}:
+    get:
+      summary: Get invoice snapshot
+      parameters:
+        - in: path
+          name: invoiceId
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Invoice detail }
+        "404": { $ref: "#/components/responses/NotFound" }
+  /api/import-batches:
+    post:
+      summary: Upload spare-parts CSV import
+      responses:
+        "202": { description: Import accepted }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /api/import-batches/{batchId}:
+    get:
+      summary: Get import progress
+      parameters:
+        - in: path
+          name: batchId
+          required: true
+          schema: { type: string }
+      responses:
+        "200": { description: Import status and counters }
+components:
+  schemas:
+    CreateCustomerRequest:
+      type: object
+      required: [name, email, phone]
+      properties:
+        name: { type: string, minLength: 1, maxLength: 150 }
+        email: { type: string, format: email }
+        phone: { type: string, minLength: 5, maxLength: 30 }
+    Error:
+      type: object
+      required: [type, message]
+      properties:
+        type: { type: string }
+        message: { type: string }
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items: { type: string }
+  responses:
+    ValidationError:
+      description: Request validation failed
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    Conflict:
+      description: Business or concurrency conflict
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
+    NotFound:
+      description: Resource not found
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/Error"
