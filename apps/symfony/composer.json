@@ -28,6 +28,6 @@
     "scripts": {
         "test": "phpunit tests",
         "analyse": "phpstan analyse --level=5 src tests",
-        "format": "pint src tests public"
+        "format": "pint src tests public config"
     }
 }

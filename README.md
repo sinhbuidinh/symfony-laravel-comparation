@@ -38,6 +38,18 @@ Stop with `docker compose down`. Keep the ignored `.env` with the persistent vol
 
 See the [foundation comparison](docs/architecture/comparisons/00-foundation.md) and [branch conventions](docs/implementation/git-workflow.md).
 
+## GitHub merge checks
+
+[Foundation](.github/workflows/foundation.yml) runs on pushes, pull requests and merge queue events. Separate Symfony and Laravel jobs validate Composer, lint PHP syntax, check Pint formatting, run PHPStan level 5 and run PHPUnit. Empty suites, risky tests and PHPUnit warnings fail the check. The HTTP contract job also checks behavior during Redis and PostgreSQL outages.
+
+Each app needs at least **80% line coverage** across its own `src/` directory, including untested files. PCOV measures code executed in the PHPUnit processes. Requests to a separate HTTP server do not contribute. See the job logs for percentages and the workflow artifacts for Clover XML reports. Change the threshold in [scripts/check-coverage.php](scripts/check-coverage.php).
+
+To reproduce the app checks locally, rebuild with `docker compose up -d --build --wait` and run `sh scripts/test-symfony.sh` and `sh scripts/test-laravel.sh`. Run `sh scripts/contract-tests.sh` for the healthy HTTP checks. The workflow runs outage checks on its own isolated stack.
+
+### Require checks before merging
+
+After the first successful GitHub Actions run, create an active branch ruleset under **Settings → Rules → Rulesets** targeting the default branch (`master` in this checkout). Enable **Require a pull request before merging** and **Require status checks to pass**. Add **PHP merge gate** from GitHub Actions, require the branch to be up to date, and save. The gate requires both application jobs and the contract job to succeed. Without a [required status check](https://docs.github.com/en/repositories/configuring-branches-and-merges-in-your-repository/managing-protected-branches/about-protected-branches), a failed workflow alone may still allow merging.
+
 ## Editor setup
 
 Docker keeps dependencies in Linux volumes for fast PHP file access on Windows. After startup, run `sh scripts/sync-vendor.sh` in Git Bash to copy both dependency trees into the ignored local vendor folders for indexing. Repeat after Composer changes, optionally specifying one app with `sh scripts/sync-vendor.sh laravel`. The copy overwrites matching files and leaves removed packages behind. For a clean refresh, rename the local vendor folder first. Edits to these copies have no effect in Docker.

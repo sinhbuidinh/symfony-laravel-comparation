@@ -1,9 +1,11 @@
 name: Foundation
-on: [push, pull_request]
+on: [push, pull_request, merge_group]
 permissions:
   contents: read
 jobs:
   test:
+    name: PHP checks (${{ matrix.app }})
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
@@ -13,8 +15,21 @@ jobs:
       - uses: actions/checkout@v4
       - run: sh scripts/init.sh
       - run: docker compose up --build --wait ${{ matrix.app }}
-      - run: sh scripts/test-${{ matrix.app }}.sh
+      - name: Lint, format, analyse, test and enforce coverage
+        run: sh scripts/test-${{ matrix.app }}.sh
+      - name: Save Clover report
+        if: always()
+        run: |
+          if docker compose exec -T ${{ matrix.app }} test -f /tmp/coverage.xml; then
+            docker compose cp ${{ matrix.app }}:/tmp/coverage.xml coverage.xml
+          fi
+      - uses: actions/upload-artifact@v4
+        if: always() && hashFiles('coverage.xml') != ''
+        with:
+          name: coverage-${{ matrix.app }}
+          path: coverage.xml
   contract:
+    timeout-minutes: 20
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -27,3 +42,13 @@ jobs:
           docker compose up --wait redis
           docker compose stop symfony-db laravel-db
           sh scripts/contract-tests.sh --unavailable
+  gate:
+    name: PHP merge gate
+    if: always()
+    needs: [test, contract]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Require both PHP suites and HTTP contracts
+        run: |
+          test "${{ needs.test.result }}" = success
+          test "${{ needs.contract.result }}" = success

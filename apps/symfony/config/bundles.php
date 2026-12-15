@@ -1,2 +1,5 @@
 <?php
-return [Symfony\Bundle\FrameworkBundle\FrameworkBundle::class => ['all' => true]];
+
+use Symfony\Bundle\FrameworkBundle\FrameworkBundle;
+
+return [FrameworkBundle::class => ['all' => true]];

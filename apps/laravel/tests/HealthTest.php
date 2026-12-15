@@ -1,17 +1,39 @@
 <?php
 
+use Illuminate\Contracts\Http\Kernel;
+use Illuminate\Http\Request;
+use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 
+#[RunTestsInSeparateProcesses]
 final class HealthTest extends TestCase
 {
+    private function assertHealth(string $path, string $status, int $code = 200): void
+    {
+        $app = require dirname(__DIR__).'/bootstrap/app.php';
+        $kernel = $app->make(Kernel::class);
+        $request = Request::create('/health/'.$path);
+        $response = $kernel->handle($request);
+        $kernel->terminate($request, $response);
+        self::assertSame($code, $response->getStatusCode());
+        self::assertSame(json_encode(['status' => $status]), $response->getContent());
+    }
+
     public function test_liveness(): void
     {
-        self::assertSame('{"status":"live"}', file_get_contents('http://127.0.0.1:8000/health/live'));
+        $this->assertHealth('live', 'live');
     }
 
     public function test_readiness(): void
     {
-        self::assertSame('{"status":"ready"}', file_get_contents('http://127.0.0.1:8000/health/ready'));
+        $this->assertHealth('ready', 'ready');
+    }
+
+    public function test_readiness_when_database_is_unavailable(): void
+    {
+        putenv('DB_HOST=127.0.0.1');
+        $_ENV['DB_HOST'] = $_SERVER['DB_HOST'] = '127.0.0.1';
+        $this->assertHealth('ready', 'unavailable', 503);
     }
 
     public function test_database_identity(): void
