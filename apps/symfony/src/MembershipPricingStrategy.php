@@ -4,6 +4,8 @@ namespace App;
 
 final class MembershipPricingStrategy implements PricingStrategyInterface
 {
+    private const DISCOUNT_BPS = 1000;
+
     public function supports(PricingContext $context): bool
     {
         return $context->member && ! $context->insured;
@@ -11,6 +13,6 @@ final class MembershipPricingStrategy implements PricingStrategyInterface
 
     public function calculate(PricingContext $context): Money
     {
-        return $context->balance->percentage(1000);
+        return $context->balance->percentage(self::DISCOUNT_BPS);
     }
 }

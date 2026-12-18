@@ -10,6 +10,8 @@ use UnexpectedValueException;
 
 final class InvoiceRepository
 {
+    private const DEFAULT_TAX_BPS = 1000;
+
     private PDO $db;
 
     public function __construct()
@@ -46,13 +48,13 @@ final class InvoiceRepository
                 JOIN vehicles v ON v.id = w.vehicle_id JOIN customers c ON c.id = v.customer_id
                 WHERE w.id = ? FOR UPDATE OF w FOR SHARE OF v, c', [$orderId])[0]
                 ?? throw new UnexpectedValueException('Work order not found.');
-            if ($order['status'] !== 'WAITING_FOR_PAYMENT' || $this->rows('SELECT 1 FROM work_order_paid_invoices WHERE work_order_id = ?', [$orderId])) {
+            if ($order['status'] !== WorkOrderStatus::WaitingForPayment->value || $this->rows('SELECT 1 FROM work_order_paid_invoices WHERE work_order_id = ?', [$orderId])) {
                 throw new DomainException('Expected an unpaid work order awaiting payment.');
             }
             if ($void) {
                 $reason = WorkOrderWorkflow::required($input->reason ?? null, 'reason');
-                if (! $this->rows("UPDATE invoices SET status = 'VOID', void_reason = ?, voided_by = ?, voided_at = clock_timestamp()
-                    WHERE id = ? AND status = 'ISSUED' RETURNING id", [$reason, $actor, $id])) {
+                if (! $this->rows('UPDATE invoices SET status = ?, void_reason = ?, voided_by = ?, voided_at = clock_timestamp()
+                    WHERE id = ? AND status = ? RETURNING id', [InvoiceStatus::Void->value, $reason, $actor, $id, InvoiceStatus::Issued->value])) {
                     throw new DomainException('Invoice already void.');
                 }
             } else {
@@ -72,8 +74,8 @@ final class InvoiceRepository
     {
         $promotion = isset($input->promotion) ? WorkOrderWorkflow::required($input->promotion, 'promotion') : null;
         $rate = getenv('INVOICE_TAX_BPS');
-        $tax = $rate === false ? 1000 : filter_var($rate, FILTER_VALIDATE_INT);
-        if ($tax === false || $tax < 0 || $tax > 10000) {
+        $tax = $rate === false ? self::DEFAULT_TAX_BPS : filter_var($rate, FILTER_VALIDATE_INT);
+        if ($tax === false || $tax < 0 || $tax > Money::BASIS_POINTS) {
             throw new \RuntimeException('Invalid INVOICE_TAX_BPS.');
         }
         $price = (new PricingEngine)->calculate(json_decode($order['estimate'], flags: JSON_THROW_ON_ERROR),

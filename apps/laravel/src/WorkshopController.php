@@ -33,7 +33,7 @@ final class WorkshopController
 
     private function missing(): JsonResponse
     {
-        return new JsonResponse(['type' => 'not_found', 'message' => 'Resource not found.'], 404);
+        return ApiError::NotFound->response('Resource not found.');
     }
 
     private function handle(Request $request, bool $vehicle, ?string $id = null, ?string $owner = null): JsonResponse
@@ -52,8 +52,8 @@ final class WorkshopController
             if (in_array($request->getMethod(), ['GET', 'HEAD'], true)) {
                 if ($recordId === null) {
                     $query = $request->query->all();
-                    $page = filter_var($query['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 2147483647]]);
-                    $size = filter_var($query['per_page'] ?? 20, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 100]]);
+                    $page = filter_var($query['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => Pagination::MAX_PAGE]]);
+                    $size = filter_var($query['per_page'] ?? Pagination::DEFAULT_SIZE, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => Pagination::MAX_SIZE]]);
                     $q = $query['q'] ?? '';
                     if (! $page || ! $size || ! is_string($q) || str_contains($q, "\0") || ! mb_check_encoding($q, 'UTF-8')) {
                         throw new InvalidArgumentException('Invalid query parameters.');
@@ -70,13 +70,13 @@ final class WorkshopController
                 $row = $this->repository->save($vehicle, $recordId, $ownerId, (array) $body);
             }
 
-            return $row === null ? $this->missing() : new JsonResponse($row, $request->isMethod('POST') ? 201 : 200);
+            return $row === null ? $this->missing() : new JsonResponse($row, $request->isMethod('POST') ? JsonResponse::HTTP_CREATED : JsonResponse::HTTP_OK);
         } catch (InvalidArgumentException $e) {
-            return new JsonResponse(['type' => 'validation_error', 'message' => $e->getMessage()], 422);
+            return ApiError::ValidationError->response($e->getMessage());
         } catch (PDOException $e) {
             return match ($e->getCode()) {
-                '23505' => new JsonResponse(['type' => 'conflict', 'message' => $vehicle ? 'Plate already registered.' : 'Email already registered.'], 409),
-                '23503' => $this->missing(),
+                SqlState::UniqueViolation->value => ApiError::Conflict->response($vehicle ? 'Plate already registered.' : 'Email already registered.'),
+                SqlState::ForeignKeyViolation->value => $this->missing(),
                 default => throw $e,
             };
         }

@@ -1,6 +1,7 @@
 <?php
 
 use App\InventoryRepository;
+use App\StockOperation;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -98,7 +99,7 @@ final class InventoryTest extends TestCase
         // Shadow the ledger on this connection only.
         $connection->exec('CREATE TEMP TABLE inventory_transactions (LIKE public.inventory_transactions INCLUDING ALL, CHECK (false))');
         try {
-            $repository->stock($id, 'receive', (object) ['quantity' => 9, 'idempotency_key' => $token.'fail']);
+            $repository->stock($id, StockOperation::Receive, (object) ['quantity' => 9, 'idempotency_key' => $token.'fail']);
             self::fail('Expected ledger constraint failure.');
         } catch (PDOException $e) {
             self::assertSame('23514', $e->getCode());
@@ -114,7 +115,7 @@ final class InventoryTest extends TestCase
             $app = require 'bootstrap/app.php';
             $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
             try {
-                (new App\InventoryRepository)->stock((int) $argv[1], $argv[2], json_decode($argv[3]));
+                (new App\InventoryRepository)->stock((int) $argv[1], App\StockOperation::from($argv[2]), json_decode($argv[3]));
             } catch (DomainException) {
                 exit(2);
             }

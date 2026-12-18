@@ -31,7 +31,7 @@ final class HealthController
             ]);
             $redis->ping();
         } catch (Throwable) {
-            return new JsonResponse(['status' => 'unavailable'], 503);
+            return new JsonResponse(['status' => 'unavailable'], JsonResponse::HTTP_SERVICE_UNAVAILABLE);
         }
 
         return new JsonResponse(['status' => 'ready']);

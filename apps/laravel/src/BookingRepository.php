@@ -84,9 +84,9 @@ final class BookingRepository implements AvailabilityCheckerInterface, BookingRe
     {
         $this->requireMechanic($mechanicId);
 
-        return ! $this->rows("SELECT id FROM bookings WHERE mechanic_id=? AND status='active'
+        return ! $this->rows("SELECT id FROM bookings WHERE mechanic_id=? AND status=?
             AND tstzrange(starts_at,ends_at,'[)') && tstzrange(?,?,'[)') LIMIT 1",
-            [$mechanicId, $startsAt->format('Y-m-d H:i:s.uP'), $endsAt->format('Y-m-d H:i:s.uP')]);
+            [$mechanicId, BookingStatus::Active->value, $startsAt->format('Y-m-d H:i:s.uP'), $endsAt->format('Y-m-d H:i:s.uP')]);
     }
 
     public function record(?array $before, array $after, int $actor, string $reason): void
@@ -95,9 +95,9 @@ final class BookingRepository implements AvailabilityCheckerInterface, BookingRe
         $this->rows('INSERT INTO booking_histories (booking_id, actor_id, reason, old_status, new_status, before_values, after_values)
             VALUES (?,?,?,?,?,?,?)', [$after['id'], $actor, $reason, $before['status'] ?? null, $after['status'],
             $before ? json_encode($before, JSON_THROW_ON_ERROR) : null, $payload]);
-        if (! $before || $after['status'] === 'cancelled') {
+        if (! $before || $after['status'] === BookingStatus::Cancelled->value) {
             $this->rows('INSERT INTO outbox_messages (event_type,payload) VALUES (?,?)',
-                [$before ? 'BookingCancelled' : 'BookingCreated', $payload]);
+                [($before ? EventType::BookingCancelled : EventType::BookingCreated)->value, $payload]);
         }
     }
 

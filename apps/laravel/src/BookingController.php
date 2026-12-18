@@ -45,7 +45,7 @@ final class BookingController
     {
         return $this->respond(function () use ($request, $id) {
             if ($request->isMethod('POST')) {
-                return $this->change($request, 'create');
+                return $this->change($request, BookingAction::Create);
             }
             if ($id !== null) {
                 return $this->find($id)->values;
@@ -57,13 +57,13 @@ final class BookingController
                 }
             }
             $date = $filters['date'] ?? null;
-            if (! in_array($filters['status'] ?? 'active', ['active', 'cancelled'], true)
+            if (! in_array($filters['status'] ?? BookingStatus::Active->value, array_column(BookingStatus::cases(), 'value'), true)
                 || ($date !== null && (! is_string($date) || ! preg_match('/^(\d{4})-(\d\d)-(\d\d)$/D', $date, $parts) || ! checkdate((int) $parts[2], (int) $parts[3], (int) $parts[1])))) {
                 throw new InvalidArgumentException('Invalid status or date.');
             }
 
-            return $this->repository->search($filters, $this->number($filters['page'] ?? 1, 2147483647), $this->number($filters['per_page'] ?? 20, 100));
-        }, $request->isMethod('POST') ? 201 : 200);
+            return $this->repository->search($filters, $this->number($filters['page'] ?? 1, Pagination::MAX_PAGE), $this->number($filters['per_page'] ?? Pagination::DEFAULT_SIZE, Pagination::MAX_SIZE));
+        }, $request->isMethod('POST') ? JsonResponse::HTTP_CREATED : JsonResponse::HTTP_OK);
     }
 
     private function find(string $id): Booking
@@ -78,22 +78,22 @@ final class BookingController
 
     public function cancel(Request $request, string $id): JsonResponse
     {
-        return $this->respond(fn () => $this->change($request, 'cancel', $id));
+        return $this->respond(fn () => $this->change($request, BookingAction::Cancel, $id));
     }
 
     public function reschedule(Request $request, string $id): JsonResponse
     {
-        return $this->respond(fn () => $this->change($request, 'reschedule', $id));
+        return $this->respond(fn () => $this->change($request, BookingAction::Reschedule, $id));
     }
 
-    private function change(Request $request, string $action, ?string $id = null): array
+    private function change(Request $request, BookingAction $action, ?string $id = null): array
     {
         $body = json_decode($request->getContent());
         if (! is_object($body)) {
             throw new InvalidArgumentException('Expected a JSON object.');
         }
         $data = (array) $body;
-        $reason = $data['reason'] ?? ($action === 'cancel' ? '' : $action);
+        $reason = $data['reason'] ?? ($action === BookingAction::Cancel ? '' : $action->value);
         if (! is_string($reason) || trim($reason) === '' || str_contains($reason, "\0")) {
             throw new InvalidArgumentException('A reason is required.');
         }
@@ -105,18 +105,18 @@ final class BookingController
                     'vehicle_id' => $this->number($data['vehicle_id'] ?? null),
                     'service_id' => $this->number($data['service_id'] ?? null),
                     'mechanic_id' => isset($data['mechanic_id']) ? $this->number($data['mechanic_id']) : null,
-                    'status' => 'active',
+                    'status' => BookingStatus::Active->value,
                 ]);
                 $before = null;
             } else {
                 $booking = $this->find($id);
                 $before = $booking->values;
-                if ($before['status'] !== 'active') {
+                if ($before['status'] !== BookingStatus::Active->value) {
                     throw new DomainException('Booking already cancelled.');
                 }
             }
-            if ($action === 'cancel') {
-                $booking->values['status'] = 'cancelled';
+            if ($action === BookingAction::Cancel) {
+                $booking->values['status'] = BookingStatus::Cancelled->value;
             } else {
                 [$start,$end] = $this->interval($data);
                 if (isset($booking->values['mechanic_id'])) {
@@ -134,22 +134,22 @@ final class BookingController
         });
     }
 
-    private function respond(callable $work, int $status = 200): JsonResponse
+    private function respond(callable $work, int $status = JsonResponse::HTTP_OK): JsonResponse
     {
         try {
             return new JsonResponse($work(), $status);
         } catch (InvalidArgumentException $e) {
-            return new JsonResponse(['type' => 'validation_error', 'message' => $e->getMessage()], 422);
+            return ApiError::ValidationError->response($e->getMessage());
         } catch (UnexpectedValueException $e) {
-            return new JsonResponse(['type' => 'not_found', 'message' => $e->getMessage()], 404);
+            return ApiError::NotFound->response($e->getMessage());
         } catch (DomainException $e) {
-            return new JsonResponse(['type' => 'conflict', 'message' => $e->getMessage()], 409);
+            return ApiError::Conflict->response($e->getMessage());
         } catch (PDOException $e) {
-            if (! in_array($e->getCode(), ['23P01', '40P01', '23503'], true)) {
+            if (! in_array($e->getCode(), [SqlState::ExclusionViolation->value, SqlState::Deadlock->value, SqlState::ForeignKeyViolation->value], true)) {
                 throw $e;
             }
 
-            return new JsonResponse(['type' => 'conflict', 'message' => 'Booking conflicts with current schedule or references.'],409);
+            return ApiError::Conflict->response('Booking conflicts with current schedule or references.');
         }
     }
 }

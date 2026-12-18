@@ -6,6 +6,7 @@ use DomainException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use PDO;
+use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 use UnexpectedValueException;
 
@@ -49,8 +50,8 @@ final class WorkOrderRepository
 
     public function search(array $filters): array
     {
-        $page = WorkOrderWorkflow::number($filters['page'] ?? 1, 2147483647);
-        $size = WorkOrderWorkflow::number($filters['per_page'] ?? 20, 100);
+        $page = WorkOrderWorkflow::number($filters['page'] ?? 1, Pagination::MAX_PAGE);
+        $size = WorkOrderWorkflow::number($filters['per_page'] ?? Pagination::DEFAULT_SIZE, Pagination::MAX_SIZE);
         $sql = 'SELECT * FROM work_orders WHERE true';
         $params = [];
         if (isset($filters['vehicle_id'])) {
@@ -58,7 +59,7 @@ final class WorkOrderRepository
             $params[] = WorkOrderWorkflow::number($filters['vehicle_id']);
         }
         if (isset($filters['status'])) {
-            if (! in_array($filters['status'], array_keys(WorkOrderWorkflow::NEXT), true)) {
+            if (! is_string($filters['status']) || ! WorkOrderStatus::tryFrom($filters['status'])) {
                 throw new InvalidArgumentException('Unknown status.');
             }
             $sql .= ' AND status = ?';
@@ -75,7 +76,7 @@ final class WorkOrderRepository
     {
         $vehicle = WorkOrderWorkflow::number($input->vehicle_id ?? null);
         $booking = isset($input->booking_id) ? WorkOrderWorkflow::number($input->booking_id) : null;
-        if ($booking && ! $this->rows("SELECT id FROM bookings WHERE id = ? AND vehicle_id = ? AND status = 'active' FOR SHARE", [$booking, $vehicle])) {
+        if ($booking && ! $this->rows('SELECT id FROM bookings WHERE id = ? AND vehicle_id = ? AND status = ? FOR SHARE', [$booking, $vehicle, BookingStatus::Active->value])) {
             throw new InvalidArgumentException('Expected an active booking for this vehicle.');
         }
 
@@ -95,7 +96,7 @@ final class WorkOrderRepository
             throw new DomainException('Stale version. Reload the work order.');
         }
         if ($assign) {
-            if ($order['mechanic_id'] || ! in_array('CANCELLED', WorkOrderWorkflow::NEXT[$order['status']], true)) {
+            if ($order['mechanic_id'] || ! WorkOrderStatus::from($order['status'])->allows(WorkOrderStatus::Cancelled)) {
                 throw new DomainException('Assignment unavailable.');
             }
             $mechanic = WorkOrderWorkflow::number($input->mechanic_id ?? null);
@@ -104,18 +105,18 @@ final class WorkOrderRepository
             return $this->rows('UPDATE work_orders SET mechanic_id = ?, assigned_by = ?, version = version + 1 WHERE id = ? RETURNING *', [$mechanic, $actor, $order['id']])[0];
         }
         $next = WorkOrderWorkflow::advance($order, $input);
-        switch ($next['status']) {
-            case 'APPROVED':
+        switch (WorkOrderStatus::from($next['status'])) {
+            case WorkOrderStatus::Approved:
                 $permission = $this->rows('SELECT token_hash FROM work_order_approvers WHERE actor_id = ? FOR SHARE', [$actor]);
                 if (! $token || ! hash_equals($permission[0]['token_hash'] ?? '', hash('sha256', $token))) {
-                    throw new DomainException('Approval permission required.', 403);
+                    throw new DomainException('Approval permission required.', Response::HTTP_FORBIDDEN);
                 }
                 break;
-            case 'IN_PROGRESS':
+            case WorkOrderStatus::InProgress:
                 $this->activeMechanic($order['mechanic_id']);
                 break;
-            case 'COMPLETED':
-                if (! $this->rows("SELECT invoice_ref FROM work_order_paid_invoices p WHERE work_order_id = ? AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.work_order_id = p.work_order_id AND i.status = 'VOID') FOR SHARE", [$order['id']])) {
+            case WorkOrderStatus::Completed:
+                if (! $this->rows('SELECT invoice_ref FROM work_order_paid_invoices p WHERE work_order_id = ? AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.work_order_id = p.work_order_id AND i.status = ?) FOR SHARE', [$order['id'], InvoiceStatus::Void->value])) {
                     throw new DomainException('Invoice payment required.');
                 }
                 break;
@@ -153,17 +154,17 @@ final class WorkOrderRepository
     {
         $this->rows('INSERT INTO work_order_history(work_order_id, version, old_status, new_status, actor_id, reason) VALUES (?, ?, ?, ?, ?, ?)',
             [$order['id'], $order['version'], $old, $order['status'], $actor, $reason]);
-        $event = match ($order['status']) {
-            'DRAFT' => 'WorkOrderCreated',
-            'WAITING_FOR_APPROVAL' => 'WorkOrderSubmittedForApproval',
-            'APPROVED' => 'WorkOrderApproved',
-            'IN_PROGRESS' => $old === 'APPROVED' ? 'WorkOrderStarted' : null,
-            'COMPLETED' => 'WorkOrderCompleted',
+        $event = match (WorkOrderStatus::from($order['status'])) {
+            WorkOrderStatus::Draft => EventType::WorkOrderCreated,
+            WorkOrderStatus::WaitingForApproval => EventType::WorkOrderSubmittedForApproval,
+            WorkOrderStatus::Approved => EventType::WorkOrderApproved,
+            WorkOrderStatus::InProgress => $old === WorkOrderStatus::Approved->value ? EventType::WorkOrderStarted : null,
+            WorkOrderStatus::Completed => EventType::WorkOrderCompleted,
             default => null,
         };
         if ($event) {
             $this->rows('INSERT INTO outbox_messages(event_type, payload) VALUES (?, ?)', [
-                $event, json_encode(['work_order_id' => $order['id'], 'version' => $order['version'], 'actor_id' => $actor]),
+                $event->value, json_encode(['work_order_id' => $order['id'], 'version' => $order['version'], 'actor_id' => $actor]),
             ]);
         }
     }

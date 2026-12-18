@@ -25,7 +25,7 @@ final class InventoryController
 
     public function create(Request $request): JsonResponse
     {
-        return $this->respond(fn () => $this->repository->save(null, $this->input($request)), 201);
+        return $this->respond(fn () => $this->repository->save(null, $this->input($request)), JsonResponse::HTTP_CREATED);
     }
 
     public function update(Request $request, string $id): JsonResponse
@@ -45,33 +45,33 @@ final class InventoryController
 
     public function stock(Request $request, string $id, string $operation): JsonResponse
     {
-        return $this->respond(fn () => $this->repository->stock(WorkOrderWorkflow::number($id), $operation, $this->input($request)));
+        return $this->respond(fn () => $this->repository->stock(WorkOrderWorkflow::number($id), StockOperation::from($operation), $this->input($request)));
     }
 
-    private function respond(callable $action, int $status = 200): JsonResponse
+    private function respond(callable $action, int $status = JsonResponse::HTTP_OK): JsonResponse
     {
         try {
             return new JsonResponse($action(), $status);
         } catch (InvalidArgumentException $e) {
-            return new JsonResponse(['type' => 'validation_error', 'message' => $e->getMessage()], 422);
+            return ApiError::ValidationError->response($e->getMessage());
         } catch (UnexpectedValueException $e) {
-            return new JsonResponse(['type' => 'not_found', 'message' => $e->getMessage()], 404);
+            return ApiError::NotFound->response($e->getMessage());
         } catch (DomainException $e) {
-            $denied = $e->getCode() === 403;
+            $denied = $e->getCode() === JsonResponse::HTTP_FORBIDDEN;
 
-            return new JsonResponse(['type' => $denied ? 'forbidden' : 'conflict', 'message' => $e->getMessage()], $denied ? 403 : 409);
+            return ($denied ? ApiError::Forbidden : ApiError::Conflict)->response($e->getMessage());
         } catch (PDOException $e) {
-            if ($e->getCode() === '23505') {
-                return new JsonResponse(['type' => 'conflict', 'message' => 'Duplicate SKU.'], 409);
+            if ($e->getCode() === SqlState::UniqueViolation->value) {
+                return ApiError::Conflict->response('Duplicate SKU.');
             }
-            if ($e->getCode() === '22003') {
-                return new JsonResponse(['type' => 'validation_error', 'message' => 'Quantity out of range.'], 422);
+            if ($e->getCode() === SqlState::NumericOverflow->value) {
+                return ApiError::ValidationError->response('Quantity out of range.');
             }
-            if ($e->getCode() !== '23503') {
+            if ($e->getCode() !== SqlState::ForeignKeyViolation->value) {
                 throw $e;
             }
 
-            return new JsonResponse(['type' => 'validation_error', 'message' => 'Invalid reference.'], 422);
+            return ApiError::ValidationError->response('Invalid reference.');
         }
     }
 }

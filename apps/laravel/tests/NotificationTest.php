@@ -1,5 +1,6 @@
 <?php
 
+use App\EventType;
 use App\NotificationWorker;
 use PHPUnit\Framework\TestCase;
 
@@ -21,21 +22,21 @@ final class NotificationTest extends TestCase
         $this->worker = new NotificationWorker($this->db);
     }
 
-    private function record(string $type, int $id = 1): void
+    private function record(EventType $type, int $id = 1): void
     {
-        $this->db->prepare("INSERT INTO outbox_messages(event_type,payload) VALUES (?,jsonb_build_object('id',?::int,'customer_id',1))")->execute([$type, $id]);
+        $this->db->prepare("INSERT INTO outbox_messages(event_type,payload) VALUES (?,jsonb_build_object('id',?::int,'customer_id',1))")->execute([$type->value, $id]);
     }
 
     public function test_commit_rollback_duplicate_publication_and_timeout(): void
     {
         $this->db->beginTransaction();
-        $this->record('BookingCreated');
+        $this->record(EventType::BookingCreated);
         $this->db->rollBack();
         self::assertFalse($this->worker->publish());
         $this->db->beginTransaction();
-        $this->record('BookingCreated');
+        $this->record(EventType::BookingCreated);
         $this->db->commit();
-        $this->record('BookingCancelled');
+        $this->record(EventType::BookingCancelled);
         self::assertTrue($this->worker->publish());
         // Recreate a crash after the queue insert, before publication acknowledgement.
         $this->db->exec('UPDATE outbox_messages SET published_at=NULL');
@@ -65,10 +66,10 @@ final class NotificationTest extends TestCase
 
     public function test_poison_event_backoff_exhaustion_and_replay(): void
     {
-        $this->record('Unknown');
+        $this->db->exec("INSERT INTO outbox_messages(event_type,payload) VALUES ('Unknown','{}')");
         self::assertTrue($this->worker->publish());
         self::assertFalse($this->worker->publish());
-        $this->record('BookingCreated', 2);
+        $this->record(EventType::BookingCreated, 2);
         self::assertTrue($this->worker->publish());
         for ($i = 0; $i < 5; $i++) {
             $this->db->exec('UPDATE outbox_messages SET available_at=now()');
@@ -97,7 +98,7 @@ final class NotificationTest extends TestCase
 
     public function test_abandoned_claim_and_publication_replay(): void
     {
-        $this->record('BookingCreated');
+        $this->record(EventType::BookingCreated);
         $this->db->exec("UPDATE outbox_messages SET lease=gen_random_uuid(),attempts=5,available_at=now()+interval '1 minute'");
         self::assertFalse($this->worker->publish());
         $this->db->exec('UPDATE outbox_messages SET available_at=now()');
@@ -116,8 +117,8 @@ final class NotificationTest extends TestCase
     public function test_order_emails(): void
     {
         $sent = [];
-        foreach (['WorkOrderCreated', 'WorkOrderSubmittedForApproval', 'PaymentRecorded', 'WorkOrderCompleted'] as $type) {
-            $this->db->prepare("INSERT INTO outbox_messages(event_type,payload) VALUES (?,jsonb_build_object('work_order_id',1,'invoice_ref','INV','paid_at',now()))")->execute([$type]);
+        foreach ([EventType::WorkOrderCreated, EventType::WorkOrderSubmittedForApproval, EventType::PaymentRecorded, EventType::WorkOrderCompleted] as $type) {
+            $this->db->prepare("INSERT INTO outbox_messages(event_type,payload) VALUES (?,jsonb_build_object('work_order_id',1,'invoice_ref','INV','paid_at',now()))")->execute([$type->value]);
             self::assertTrue($this->worker->publish());
             $this->worker->consume(function ($mail) use (&$sent) {
                 $sent[] = $mail;

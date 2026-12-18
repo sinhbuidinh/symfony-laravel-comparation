@@ -87,15 +87,15 @@ final class InventoryRepository
         return $this->rows('SELECT * FROM inventory_transactions WHERE spare_part_id = ? ORDER BY version', [$id]);
     }
 
-    public function stock(int $id, string $type, object $input): array
+    public function stock(int $id, StockOperation $type, object $input): array
     {
         $key = WorkOrderWorkflow::required($input->idempotency_key ?? null, 'idempotency_key');
         if (strlen($key) > 255) {
             throw new InvalidArgumentException('Key exceeds 255 bytes.');
         }
-        $amount = $type === 'release' ? null : WorkOrderWorkflow::number($input->quantity ?? null);
-        $order = $type === 'reserve' ? WorkOrderWorkflow::number($input->work_order_id ?? null) : null;
-        $reservation = in_array($type, ['consume', 'release', 'return'], true)
+        $amount = $type === StockOperation::Release ? null : WorkOrderWorkflow::number($input->quantity ?? null);
+        $order = $type === StockOperation::Reserve ? WorkOrderWorkflow::number($input->work_order_id ?? null) : null;
+        $reservation = in_array($type, [StockOperation::Consume, StockOperation::Release, StockOperation::Return], true)
             ? WorkOrderWorkflow::number($input->reservation_id ?? null) : null;
         if (count((array) $input) !== count(array_filter([$key, $amount, $order, $reservation], fn ($v) => $v !== null))) {
             throw new InvalidArgumentException('Unexpected stock command fields.');
@@ -106,10 +106,10 @@ final class InventoryRepository
             $this->rows('SELECT pg_advisory_xact_lock(hashtextextended(?, 0))', [$key]);
             $previous = $this->rows('SELECT * FROM inventory_transactions WHERE idempotency_key = ?', [$key])[0] ?? null;
             if ($previous) {
-                if ($previous['spare_part_id'] !== $id || $previous['type'] !== $type
+                if ($previous['spare_part_id'] !== $id || $previous['type'] !== $type->value
                     || ($order && $previous['work_order_id'] !== $order)
                     || ($reservation && $previous['reservation_id'] !== $reservation)
-                    || ($amount && abs($previous[$type === 'reserve' ? 'reserved_delta' : 'quantity_delta']) !== $amount)) {
+                    || ($amount && abs($previous[$type === StockOperation::Reserve ? 'reserved_delta' : 'quantity_delta']) !== $amount)) {
                     throw new DomainException('Idempotency key already used for another command.');
                 }
 
@@ -122,11 +122,11 @@ final class InventoryRepository
                     ?? throw new UnexpectedValueException('Reservation not found.');
                 $order = $row['work_order_id'];
                 $amount ??= $row['remaining'];
-                if (! $amount || $amount > $row[$type === 'return' ? 'consumed' : 'remaining']) {
+                if (! $amount || $amount > $row[$type === StockOperation::Return ? 'consumed' : 'remaining']) {
                     throw new DomainException('Insufficient reserved or consumed units.');
                 }
             }
-            if ($type === 'reserve') {
+            if ($type === StockOperation::Reserve) {
                 if (! $balance['active'] || $balance['available'] < $amount) {
                     throw new DomainException('Part unavailable.');
                 }
@@ -135,13 +135,12 @@ final class InventoryRepository
             }
 
             [$delta, $held] = match ($type) {
-                'receive', 'return' => [$amount, 0],
-                'reserve' => [0, $amount],
-                'consume' => [-$amount, -$amount],
-                'release' => [0, -$amount],
-                default => throw new UnexpectedValueException('Unknown command.'),
+                StockOperation::Receive, StockOperation::Return => [$amount, 0],
+                StockOperation::Reserve => [0, $amount],
+                StockOperation::Consume => [-$amount, -$amount],
+                StockOperation::Release => [0, -$amount],
             };
-            if ($reservation && $type !== 'reserve') {
+            if ($reservation && $type !== StockOperation::Reserve) {
                 $this->rows('UPDATE inventory_reservations SET remaining = remaining + ?, consumed = consumed - ? WHERE id = ?',
                     [$held, $delta, $reservation]);
             }
@@ -151,7 +150,7 @@ final class InventoryRepository
             return $this->rows('INSERT INTO inventory_transactions (spare_part_id, work_order_id, reservation_id, type,
                 quantity_delta, reserved_delta, quantity_after, reserved_after, version, idempotency_key)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?) RETURNING *',
-                [$id, $order, $reservation, $type, $delta, $held, $after['quantity'], $after['reserved'], $after['version'], $key])[0];
+                [$id, $order, $reservation, $type->value, $delta, $held, $after['quantity'], $after['reserved'], $after['version'], $key])[0];
         });
     }
 }

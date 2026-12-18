@@ -37,27 +37,27 @@ final class InvoiceController
             }
 
             return $this->repository->write(WorkOrderWorkflow::number($id), $input, $void);
-        }, $void ? 200 : 201);
+        }, $void ? JsonResponse::HTTP_OK : JsonResponse::HTTP_CREATED);
     }
 
-    private function respond(callable $action, int $status = 200): JsonResponse
+    private function respond(callable $action, int $status = JsonResponse::HTTP_OK): JsonResponse
     {
         try {
             return new JsonResponse($action(), $status);
         } catch (InvalidArgumentException $e) {
-            return new JsonResponse(['type' => 'validation_error', 'message' => $e->getMessage()], 422);
+            return ApiError::ValidationError->response($e->getMessage());
         } catch (UnexpectedValueException $e) {
-            return new JsonResponse(['type' => 'not_found', 'message' => $e->getMessage()], 404);
+            return ApiError::NotFound->response($e->getMessage());
         } catch (DomainException $e) {
-            $denied = $e->getCode() === 403;
+            $denied = $e->getCode() === JsonResponse::HTTP_FORBIDDEN;
 
-            return new JsonResponse(['type' => $denied ? 'forbidden' : 'conflict', 'message' => $e->getMessage()], $denied ? 403 : 409);
+            return ($denied ? ApiError::Forbidden : ApiError::Conflict)->response($e->getMessage());
         } catch (PDOException $e) {
-            if ($e->getCode() !== '23503') {
+            if ($e->getCode() !== SqlState::ForeignKeyViolation->value) {
                 throw $e;
             }
 
-            return new JsonResponse(['type' => 'validation_error', 'message' => 'Invalid reference.'], 422);
+            return ApiError::ValidationError->response('Invalid reference.');
         }
     }
 }

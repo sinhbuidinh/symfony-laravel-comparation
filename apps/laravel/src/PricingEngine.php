@@ -8,26 +8,26 @@ final class PricingEngine
 {
     public function calculate(array $estimate, bool $member, bool $insured, ?string $promotion, int $taxBps): array
     {
-        if (! $estimate || $taxBps < 0 || $taxBps > 10000) {
+        if (! $estimate || $taxBps < 0 || $taxBps > Money::BASIS_POINTS) {
             throw new InvalidArgumentException('Invalid estimate or tax rate.');
         }
         $lines = [];
-        $totals = ['labor' => 0, 'part' => 0];
+        $totals = [LineKind::Labor->value => 0, LineKind::Part->value => 0];
         foreach ($estimate as $item) {
             $quantity = $item->quantity ?? 1;
-            $kind = $item->kind ?? 'labor';
-            if (! isset($totals[$kind]) || $quantity < 1 || $item->amount_cents < 1 || $item->amount_cents > intdiv(900_000_000_000_000, $quantity)) {
+            $kind = $item->kind ?? LineKind::Labor->value;
+            if (! is_string($kind) || ! LineKind::tryFrom($kind) || $quantity < 1 || $item->amount_cents < 1 || $item->amount_cents > intdiv(Money::MAX_CENTS, $quantity)) {
                 throw new InvalidArgumentException('Invalid invoice line.');
             }
             $amount = $quantity * $item->amount_cents;
             $totals[$kind] += $amount;
-            $subtotal = new Money($totals['labor'] + $totals['part']);
+            $subtotal = new Money($totals[LineKind::Labor->value] + $totals[LineKind::Part->value]);
             $lines[] = [$kind, $item->name, $quantity, $item->amount_cents, $amount];
         }
         $balance = $subtotal;
         $discounts = [];
-        foreach (['standard' => new StandardPricingStrategy, 'membership' => new MembershipPricingStrategy,
-            'insurance' => new InsurancePricingStrategy, 'promotion' => new PromotionPricingStrategy] as $name => $strategy) {
+        foreach ([DiscountType::Standard->value => new StandardPricingStrategy, DiscountType::Membership->value => new MembershipPricingStrategy,
+            DiscountType::Insurance->value => new InsurancePricingStrategy, DiscountType::Promotion->value => new PromotionPricingStrategy] as $name => $strategy) {
             $context = new PricingContext($balance, $member, $insured, $promotion);
             if ($strategy->supports($context)) {
                 $discount = $strategy->calculate($context);
@@ -35,13 +35,13 @@ final class PricingEngine
                 $balance = new Money($balance->cents - $discount->cents);
             }
         }
-        if ($promotion !== null && ! isset($discounts['promotion'])) {
+        if ($promotion !== null && ! isset($discounts[DiscountType::Promotion->value])) {
             throw new InvalidArgumentException('Unknown or incompatible promotion.');
         }
         $tax = $balance->percentage($taxBps)->cents;
 
         return [
-            'labor_cents' => $totals['labor'], 'parts_cents' => $totals['part'],
+            'labor_cents' => $totals[LineKind::Labor->value], 'parts_cents' => $totals[LineKind::Part->value],
             'subtotal_cents' => $subtotal->cents, 'discount_cents' => $subtotal->cents - $balance->cents,
             'discounts' => $discounts, 'tax_bps' => $taxBps, 'tax_cents' => $tax,
             'total_cents' => $balance->cents + $tax, 'lines' => $lines,
