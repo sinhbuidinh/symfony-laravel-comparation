@@ -4,6 +4,8 @@ Pet project để triển khai cùng business requirements trên Symfony và Lar
 
 ## Bắt đầu
 
+Khi thêm requirement, dùng [mẫu yêu cầu](docs/requirements/TEMPLATE.md), xác định [module và trách nhiệm từng lớp](docs/architecture/modules.md), rồi cập nhật [kế hoạch triển khai](docs/implementation/README.md). [ADR-007](docs/architecture/decisions/ADR-007-modular-monolith.md) giải thích vì sao cần bổ sung bước này và phạm vi refactor sau này.
+
 1. Đọc [Implementation roadmap](docs/implementation/README.md).
 2. Đọc [Glossary](docs/requirements/00-glossary.md) và [Architecture context](docs/architecture/context.md).
 3. Hoàn thành Week 0 trước khi implement feature.

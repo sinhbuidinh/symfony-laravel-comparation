@@ -24,6 +24,8 @@ Both connect to equivalent infrastructure but use isolated databases during comp
 
 ## Architectural layers
 
+[ADR-007](decisions/ADR-007-modular-monolith.md) records the gap between this model and the flat baseline. Use the [business module guide](modules.md) for new features and incremental migration in both apps.
+
 Use a comparable separation for the fair pass:
 
 ```text

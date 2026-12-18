@@ -2,6 +2,10 @@
 
 Create one ADR for each decision that materially affects the comparison.
 
+## Decision log
+
+- [ADR-007 — Organize both applications by business module](ADR-007-modular-monolith.md) — accepted target, migration pending.
+
 Suggested naming:
 - `ADR-001-database-per-application.md`
 - `ADR-002-api-error-format.md`

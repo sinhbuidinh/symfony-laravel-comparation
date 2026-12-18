@@ -12,6 +12,10 @@
 - `docs/architecture/comparisons/07-security.md`
 - `docs/architecture/comparisons/08-import-export.md`
 - `docs/architecture/context.md`
+- `docs/architecture/modules.md`
+- `docs/implementation/architecture-apply.md`
+- `docs/architecture/decisions/ADR-007-modular-monolith.md`
+- `docs/requirements/TEMPLATE.md`
 - `docs/architecture/database-baseline.md`
 - `docs/architecture/decisions/README.md`
 - `docs/experiments/01-plugin-discovery.md`

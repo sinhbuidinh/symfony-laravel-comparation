@@ -1,5 +1,7 @@
 # Requirement 08 — Batch Import & Export
 
+Inventory owns CSV batches, row outcomes and inventory reports. See the [Week 6 mapping and acceptance examples](../implementation/week-06-security-import-export.md).
+
 ## Mục tiêu
 
 Import spare parts từ CSV theo chunk, lưu kết quả từng dòng, hỗ trợ resume; export inventory report theo streaming.

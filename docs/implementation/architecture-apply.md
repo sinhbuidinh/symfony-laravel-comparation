@@ -1,0 +1,91 @@
+# Applying the modular architecture to Laravel and Symfony
+
+**Status — planned.** This checklist implements [ADR-007](../architecture/decisions/ADR-007-modular-monolith.md) and the [module guide](../architecture/modules.md). Each checkbox covers both applications. Mark it complete when the corresponding comparison links to evidence for both. Track partial work by framework in that comparison.
+
+The goal is to make business rules independently testable while preserving observable behavior. Keep existing URLs, HTTP methods, payloads, errors, permissions, database semantics, CLI output and delivery guarantees. Keep the current SQL and framework versions during the migration. Record newly discovered behavior gaps separately against the [requirements](../requirements/00-glossary.md).
+
+## 1. Establish the baseline
+
+- [ ] Record the commit, framework versions, fixture sizes and environment in the relevant [comparison](../architecture/comparison-scorecard.md). Run the verification commands below before moving code. Identify existing failures.
+- [ ] Map each entry point to a use case, rule owner, persistence boundary and acceptance scenario using the [requirement template](../requirements/TEMPLATE.md). Include scripts, workers and scheduled callers. Start with the [Week 6 mapping](week-06-security-import-export.md).
+- [ ] Add characterization tests where existing tests do not exercise a contract. Capture successful and rejected requests, persisted changes, rollback, authorization and retry behavior as applicable. Test protected operations with the relevant roles.
+- [ ] Measure the same 100,000-row import in each app. Record processing time, rows per second, peak memory, query count, failures and retries. Capture export memory separately. Retain the input and command details for the comparison.
+
+## 2. Repeat this sequence for each feature
+
+Use small, independently testable commits. Complete each step in both apps before starting the next feature. Keep the PHP implementations separate.
+
+1. **Move files first.** Under each application's `src/`, map `App\<Module>\<Layer>\...` to the matching directory. Move a mixed class into its feature temporarily if its final layer is unclear. Update namespaces, imports, class strings, test fixtures and framework registrations in the same commit. Run checks before changing behavior.
+2. **Extract rules.** Place entities, value objects, enums and domain services in Domain. Move business decisions out of controllers and SQL repositories. Keep request decoding, status codes and response formatting in Presentation. Validate business invariants even when the caller is a CLI command.
+3. **Extract use cases.** Let Application coordinate authorization inputs, domain calls, transaction scope and results. Use typed inputs and outputs at ambiguous boundaries. Keep simple reads as queries. Split services by operation when their responsibilities diverge.
+4. **Isolate I/O.** Put SQL, connections, locks, filesystem and broker access in Infrastructure. Inject narrow contracts owned by the consumer where isolation is needed. Keep database constraints and bulk operations. Avoid generic CRUD wrappers and empty layers.
+5. **Review dependencies.** Presentation calls Application. Application uses Domain and ports. Infrastructure implements ports. Keep framework types, PDO and service location out of Domain. Keep cross-module access behind published operations or value types. Document exceptions, their consistency guarantees and their intended removal.
+6. **Verify and record.** Run the checks below. Compare before and after results. Remove superseded entry points and temporary bridges once all consumers have moved. If a regression appears, isolate the failing extraction and restore the last verified behavior before continuing.
+
+### Wiring checklist for every move
+
+| Surface | Changes to check |
+|---|---|
+| Both apps | Keep Composer's `App\` mapping to `src/`. Update controller references inside `ApiAction`, namespace imports, tests, fixtures and configuration references. Check route resolution and permissions after boot. |
+| Laravel | Inspect `bootstrap/app.php` for route actions, middleware and enum constraints. Update `bootstrap/providers.php`, provider bindings and authentication configuration as needed. Resolve use cases through constructor injection. |
+| Symfony | Update `config/routes.yaml` enum references, `config/services.yaml` service IDs, interface aliases, controller tags, security providers and voter registration. Check `config/packages/` and kernel wiring. |
+| Shared CLI | Update [import.php](../../scripts/import.php), [create-admin.php](../../scripts/create-admin.php) and [notifications.php](../../scripts/notifications.php) as their dependencies move. Boot the appropriate application and resolve an entry point when constructor dependencies are introduced. Keep arguments, exit codes and output compatible. Exercise each affected script in both containers. |
+
+### Enum and SOLID review
+
+- [ ] Inventory all closed business sets touched by the feature. Put string-backed or int-backed enums in the owning module's `Domain/Enum/`. Preserve exact stored values and API types. Type properties, arguments and return values with the enum.
+- [ ] Parse boundary values explicitly, reject unknown codes using the existing error contract and test round trips. Compare enum cases inside business logic. Bind scalar values at SQL and serialization boundaries. Keep transport routing enums such as `ApiAction` in framework wiring.
+- [ ] Keep IDs, counts, money and quantities typed appropriately. Name fixed limits. Review hard-coded strings and numbers in controllers, services, SQL bindings and fixtures without changing historical migrations.
+- [ ] Check that parsing, orchestration, persistence and rules can change independently. Exercise interchangeable implementations with shared contract tests. Inject only the operations each caller needs.
+
+## 3. Pilot Inventory CSV
+
+Use [requirement 08](../requirements/08-import-export.md) and the [CSV API](../api/inventory-csv.md). Suggested destinations relative to both applications' `src/Inventory/` follow.
+
+| Existing responsibility | Target |
+|---|---|
+| InventoryCsvController and CLI invocation | Presentation/Http/InventoryCsvController and a thin console entry point |
+| Batch and row states, SKU normalization and row rules | Domain/Enum/ImportBatchStatus, Domain/Enum/ImportRowStatus and Domain/Service/InventoryRowValidator |
+| Upload, processing, resume and progress | Application/Import/UploadInventory, ProcessInventoryChunk and GetImportProgress |
+| Export coordination | Application/Export/ExportInventory |
+| Staging, batch ownership, results and checkpoints | Application/Contract/ImportBatchRepositoryInterface implemented by Infrastructure/Persistence/ImportBatchRepository |
+| CSV syntax and streaming output | Infrastructure/Csv/CsvReader and CsvWriter |
+
+- [ ] Replace direct construction in the import script before removing the existing facade. Preserve progress reporting, query and retry counters and the distinction between HTTP resume and continuous CLI processing.
+- [ ] Keep upload staging atomic. Preserve bounded parsing, header validation, malformed-row reporting and duplicate detection across chunks and existing parts.
+- [ ] Hold batch ownership on the same database session across chunk commits. Release it on all exits. Commit parts, row results and checkpoint together. Preserve retryable errors, limits and backoff. Test two competing workers and interruption before and after a commit.
+- [ ] Verify streaming export and rerun the baseline measurements. Explain any regression in the [CSV comparison](../architecture/comparisons/08-import-export.md) before using this design elsewhere.
+
+## 4. Migrate the remaining business capabilities
+
+Work through the rows in order. Each row includes the sequence in section 2. Use the linked comparison to track completion.
+
+| Done | Module and evidence | Implementation work | Verify |
+|---|---|---|---|
+| [ ] | [Inventory](../architecture/comparisons/05-inventory.md) | Move StockOperation and separate stock changes from balance and ledger queries in InventoryRepository. | Concurrent movements, rejected changes and ledger consistency |
+| [ ] | [WorkOrder](../architecture/comparisons/03-work-order.md) | Extract write orchestration from WorkOrderRepository. Keep transitions in WorkOrderWorkflow, separate request parsing and preserve assignment checks, history and atomic side effects. | [Transition matrix](work-order-matrix.md), unauthorized actions, rollback and concurrent writes |
+| [ ] | [Booking](../architecture/comparisons/02-booking.md) | Replace Booking's public array with typed state and transition methods. Move BookingAction and BookingStatus. Bind BookingRepositoryInterface and AvailabilityCheckerInterface to the existing adapter where appropriate. | Create, cancel, reschedule, invalid transitions and simultaneous overlapping requests |
+| [ ] | [Workshop](../architecture/comparisons/01-customer-vehicle.md) | Separate ProfileInput decoding, customer and vehicle rules, profile writes and lookups. Publish mechanic availability or profile lookups needed by other modules. | Validation, ownership, uniqueness and profile lookup contracts |
+| [ ] | [Pricing](../architecture/comparisons/04-pricing-invoice.md) | Group PricingContext, PricingEngine, discounts and strategies. Keep strategy selection explicit and calculation independent of HTTP and SQL. | Same strategy contract, precedence, rounding and identical totals |
+| [ ] | [Invoice](../architecture/comparisons/04-pricing-invoice.md) | Extract generation and voiding from InvoiceRepository. Consume Pricing through its public API. Keep InvoiceStatus, LineKind and lifecycle rules together. | Persisted totals, duplicate generation, voiding and rollback |
+| [ ] | [Identity](../architecture/comparisons/07-security.md) | Split Accounts into staff and session operations and persistence. Move StaffRole and authentication adapters. Review WorkshopPolicy and WorkshopVoter rule by rule with resource owners. | [Role matrix](../requirements/07-security.md), assigned-only visibility, revocation and admin creation |
+| [ ] | [Notification](../architecture/comparisons/06-notification.md) | Separate NotificationCommand, worker orchestration and delivery adapters. Assign EventType and AuditAction to their contract owners. Preserve transactional outbox writes. | Duplicate delivery, retry, restart and failed transaction behavior |
+| [ ] | [Shared and bootstrap](../architecture/comparisons/00-foundation.md) | Review Money, Pagination, ApiError, SqlState, HealthController and HealthStatus. Share only identical semantics at the appropriate layer. Keep kernel, providers and route registration framework-specific. | Health probes, errors, pagination, container resolution and absence of feature dependencies in Shared |
+
+## 5. Verification and completion
+
+From the repository root in Bash, follow the [quick start](../../README.md) for initial setup. Run these commands for the baseline and each migrated feature.
+
+```sh
+docker compose up --build --wait
+sh scripts/test-symfony.sh
+sh scripts/test-laravel.sh
+sh scripts/contract-tests.sh
+```
+
+The app scripts run Composer validation, PHP linting, formatting checks, static analysis and PHPUnit with coverage. Supplement them with the [shared scenarios](../test-scenarios/README.md). Use plain PHP unit tests for invariants, controlled dependencies for orchestration and real PostgreSQL connections for transaction and concurrency checks. Record manual CLI, worker and performance checks separately.
+
+- [ ] Link each acceptance ID to test names, commands, commit and outcomes for both apps. Document intentional framework differences separately from the common architecture.
+- [ ] Review remaining root-level classes and old namespace references. Confirm every exception has an owner and rationale. Check that shared scripts still work against both containers.
+- [ ] Review dependency direction for every module. Evaluate Deptrac once boundaries stabilize and record whether to automate the checks. Keep the review checklist active either way.
+- [ ] Update [ADR-007](../architecture/decisions/ADR-007-modular-monolith.md), the [module guide](../architecture/modules.md) and the roadmap to reflect actual migration status. Keep deferred work explicit. Start framework-native experiments only after both baselines are verified.
