@@ -1,6 +1,6 @@
 <?php
 
-namespace App;
+namespace App\Booking\Domain\Enum;
 
 enum BookingStatus: string
 {

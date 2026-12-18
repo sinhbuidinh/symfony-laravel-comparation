@@ -1,18 +1,26 @@
 <?php
 
-namespace App;
+namespace App\Booking\Presentation\Http;
 
+use App\ApiError;
+use App\Booking\Application\BookingCommands;
+use App\Booking\Application\BookingQuery;
+use App\Booking\Domain\BookingInterval;
+use App\Booking\Domain\BookingReason;
+use App\Booking\Domain\Enum\BookingAction;
+use App\Booking\Domain\Enum\BookingStatus;
+use App\Pagination;
+use App\Staff;
 use DateTimeImmutable;
 use DomainException;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
-use PDOException;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use UnexpectedValueException;
 
 final class BookingController
 {
-    public function __construct(private BookingRepository $repository) {}
+    public function __construct(private BookingCommands $commands, private BookingQuery $query) {}
 
     private function number(mixed $value, int $max = PHP_INT_MAX): int
     {
@@ -23,7 +31,7 @@ final class BookingController
         return (int) $value;
     }
 
-    private function interval(array $data): array
+    private function interval(array $data): BookingInterval
     {
         $times = [];
         foreach (['starts_at', 'ends_at'] as $key) {
@@ -34,11 +42,8 @@ final class BookingController
             }
             $times[] = new DateTimeImmutable($value);
         }
-        if ($times[0] >= $times[1]) {
-            throw new InvalidArgumentException('starts_at must precede ends_at.');
-        }
 
-        return $times;
+        return new BookingInterval(...$times);
     }
 
     public function bookings(Request $request, ?string $id = null): JsonResponse
@@ -48,7 +53,7 @@ final class BookingController
                 return $this->change($request, BookingAction::Create);
             }
             if ($id !== null) {
-                return $this->find($id)->values;
+                return $this->query->find($this->number($id));
             }
             $filters = $request->query->all();
             foreach (['customer_id', 'mechanic_id'] as $key) {
@@ -62,18 +67,13 @@ final class BookingController
                 throw new InvalidArgumentException('Invalid status or date.');
             }
 
-            return $this->repository->search($filters, $this->number($filters['page'] ?? 1, Pagination::MAX_PAGE), $this->number($filters['per_page'] ?? Pagination::DEFAULT_SIZE, Pagination::MAX_SIZE));
+            return $this->query->search($filters, $this->number($filters['page'] ?? 1, Pagination::MAX_PAGE), $this->number($filters['per_page'] ?? Pagination::DEFAULT_SIZE, Pagination::MAX_SIZE));
         }, $request->isMethod(Request::METHOD_POST) ? JsonResponse::HTTP_CREATED : JsonResponse::HTTP_OK);
-    }
-
-    private function find(string $id): Booking
-    {
-        return $this->repository->get((string) $this->number($id)) ?? throw new UnexpectedValueException('Booking not found.');
     }
 
     public function availability(Request $request, string $id): JsonResponse
     {
-        return $this->respond(fn () => ['available' => $this->repository->isAvailable((string) $this->number($id), ...$this->interval($request->query->all()))]);
+        return $this->respond(fn () => ['available' => $this->query->available($this->number($id), $this->interval($request->query->all()))]);
     }
 
     public function cancel(Request $request, string $id): JsonResponse
@@ -94,44 +94,24 @@ final class BookingController
         }
         $data = (array) $body;
         $reason = $data['reason'] ?? ($action === BookingAction::Cancel ? '' : $action->value);
-        if (! is_string($reason) || trim($reason) === '' || str_contains($reason, "\0")) {
+        if (! is_string($reason)) {
             throw new InvalidArgumentException('A reason is required.');
         }
 
-        return $this->repository->transaction(function () use ($action, $id, $data, $reason, $request) {
-            if ($id === null) {
-                $booking = new Booking([
-                    'customer_id' => $this->number($data['customer_id'] ?? null),
-                    'vehicle_id' => $this->number($data['vehicle_id'] ?? null),
-                    'service_id' => $this->number($data['service_id'] ?? null),
-                    'mechanic_id' => isset($data['mechanic_id']) ? $this->number($data['mechanic_id']) : null,
-                    'status' => BookingStatus::Active->value,
-                ]);
-                $before = null;
-            } else {
-                $booking = $this->find($id);
-                $before = $booking->values;
-                if ($before['status'] !== BookingStatus::Active->value) {
-                    throw new DomainException('Booking already cancelled.');
-                }
-            }
-            if ($action === BookingAction::Cancel) {
-                $booking->values['status'] = BookingStatus::Cancelled->value;
-            } else {
-                [$start,$end] = $this->interval($data);
-                if (isset($booking->values['mechanic_id'])) {
-                    $this->repository->requireMechanic((string) $booking->values['mechanic_id']);
-                }
-                // The exclusion constraint checks availability atomically, including on UPDATE.
-                $booking->values['starts_at'] = $start->format('Y-m-d H:i:s.uP');
-                $booking->values['ends_at'] = $end->format('Y-m-d H:i:s.uP');
-            }
-            $actor = $request->attributes->get(Staff::REQUEST_ATTRIBUTE)['id'];
-            $this->repository->save($booking);
-            $this->repository->record($before, $booking->values, $actor, trim($reason));
+        $reason = new BookingReason($reason);
+        $actor = $request->attributes->get(Staff::REQUEST_ATTRIBUTE)['id'];
 
-            return $booking->values;
-        });
+        return match ($action) {
+            BookingAction::Create => $this->commands->create(
+                $this->number($data['customer_id'] ?? null),
+                $this->number($data['vehicle_id'] ?? null),
+                $this->number($data['service_id'] ?? null),
+                isset($data['mechanic_id']) ? $this->number($data['mechanic_id']) : null,
+                $this->interval($data), $actor, $reason,
+            ),
+            BookingAction::Cancel => $this->commands->cancel($this->number($id), $actor, $reason),
+            BookingAction::Reschedule => $this->commands->reschedule($this->number($id), $actor, $reason, fn () => $this->interval($data)),
+        };
     }
 
     private function respond(callable $work, int $status = JsonResponse::HTTP_OK): JsonResponse
@@ -144,12 +124,6 @@ final class BookingController
             return ApiError::NotFound->response($e->getMessage());
         } catch (DomainException $e) {
             return ApiError::Conflict->response($e->getMessage());
-        } catch (PDOException $e) {
-            if (! in_array($e->getCode(), [SqlState::ExclusionViolation->value, SqlState::Deadlock->value, SqlState::ForeignKeyViolation->value], true)) {
-                throw $e;
-            }
-
-            return ApiError::Conflict->response('Booking conflicts with current schedule or references.');
         }
     }
 }

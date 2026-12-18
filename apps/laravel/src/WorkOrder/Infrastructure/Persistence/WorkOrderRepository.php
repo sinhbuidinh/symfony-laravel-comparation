@@ -2,7 +2,7 @@
 
 namespace App\WorkOrder\Infrastructure\Persistence;
 
-use App\BookingStatus;
+use App\Booking\Domain\Enum\BookingStatus;
 use App\EventType;
 use App\InvoiceStatus;
 use App\WorkOrder\Application\WorkOrderStore;

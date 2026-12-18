@@ -62,8 +62,14 @@ services:
   App\WorkOrder\Presentation\Http\WorkOrderController:
     autowire: true
     tags: [controller.service_arguments]
-  App\BookingRepository: ~
-  App\BookingController:
+  App\Booking\Infrastructure\Persistence\BookingRepository: ~
+  App\Booking\Application\BookingRepositoryInterface: '@App\Booking\Infrastructure\Persistence\BookingRepository'
+  App\Booking\Application\AvailabilityCheckerInterface: '@App\Booking\Infrastructure\Persistence\BookingRepository'
+  App\Booking\Application\BookingCommands:
+    autowire: true
+  App\Booking\Application\BookingQuery:
+    autowire: true
+  App\Booking\Presentation\Http\BookingController:
     autowire: true
     tags: [controller.service_arguments]
   App\WorkshopRepository: ~

@@ -1,6 +1,6 @@
 <?php
 
-use App\BookingStatus;
+use App\Booking\Domain\Enum\BookingStatus;
 use App\EventType;
 use App\NotificationWorker;
 use PHPUnit\Framework\TestCase;

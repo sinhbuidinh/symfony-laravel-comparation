@@ -1,10 +1,18 @@
 <?php
 
-namespace App;
+namespace App\Booking\Infrastructure\Persistence;
 
+use App\Booking\Application\AvailabilityCheckerInterface;
+use App\Booking\Application\BookingRepositoryInterface;
+use App\Booking\Domain\Booking;
+use App\Booking\Domain\Enum\BookingStatus;
+use App\EventType;
+use App\SqlState;
 use DateTimeImmutable;
+use DomainException;
 use InvalidArgumentException;
 use PDO;
+use PDOException;
 use Throwable;
 
 final class BookingRepository implements AvailabilityCheckerInterface, BookingRepositoryInterface
@@ -43,33 +51,49 @@ final class BookingRepository implements AvailabilityCheckerInterface, BookingRe
             return $result;
         } catch (Throwable $e) {
             $this->db->rollBack();
+            if ($e instanceof PDOException && in_array($e->getCode(), [SqlState::ExclusionViolation->value, SqlState::Deadlock->value, SqlState::ForeignKeyViolation->value], true)) {
+                throw new DomainException('Booking conflicts with current schedule or references.', 0, $e);
+            }
             throw $e;
         }
     }
 
-    public function get(string $id): ?Booking
+    public function get(string $id): ?array
     {
         $lock = $this->db->inTransaction() ? ' FOR UPDATE' : '';
         $row = $this->rows('SELECT * FROM bookings WHERE id = ?'.$lock, [$id])[0] ?? null;
 
-        return $row ? new Booking($row) : null;
+        return $row;
     }
 
-    public function save(Booking $booking): void
+    public function save(Booking $booking): array
     {
-        $data = $booking->values;
-        if (isset($data['id'])) {
-            $booking->values = $this->rows('UPDATE bookings SET starts_at=?, ends_at=?, status=? WHERE id=? RETURNING *',
-                [$data['starts_at'], $data['ends_at'], $data['status'], $data['id']])[0];
+        $data = [
+            'customer_id' => $booking->customerId,
+            'vehicle_id' => $booking->vehicleId,
+            'service_id' => $booking->serviceId,
+            'mechanic_id' => $booking->mechanicId,
+            'starts_at' => $booking->interval->start->format('Y-m-d H:i:s.uP'),
+            'ends_at' => $booking->interval->end->format('Y-m-d H:i:s.uP'),
+            'status' => $booking->status->value,
+        ];
+        if ($booking->id !== null) {
+            return $this->rows('UPDATE bookings SET starts_at=?, ends_at=?, status=? WHERE id=? RETURNING *',
+                [$data['starts_at'], $data['ends_at'], $data['status'], $booking->id])[0];
+        }
 
-            return;
-        }
-        if (! $this->rows('SELECT id FROM vehicles WHERE id=? AND customer_id=?', [$data['vehicle_id'], $data['customer_id']])
-            || ! $this->rows('SELECT id FROM services WHERE id=? AND active FOR SHARE', [$data['service_id']])) {
-            throw new InvalidArgumentException('Invalid vehicle ownership or inactive/unknown service.');
-        }
-        $booking->values = $this->rows('INSERT INTO bookings (customer_id,vehicle_id,service_id,mechanic_id,starts_at,ends_at,status)
+        return $this->rows('INSERT INTO bookings (customer_id,vehicle_id,service_id,mechanic_id,starts_at,ends_at,status)
             VALUES (:customer_id,:vehicle_id,:service_id,:mechanic_id,:starts_at,:ends_at,:status) RETURNING *', $data)[0];
+    }
+
+    public function ownsVehicle(int $customer, int $vehicle): bool
+    {
+        return (bool) $this->rows('SELECT id FROM vehicles WHERE id=? AND customer_id=?', [$vehicle, $customer]);
+    }
+
+    public function activeService(int $service): bool
+    {
+        return (bool) $this->rows('SELECT id FROM services WHERE id=? AND active FOR SHARE', [$service]);
     }
 
     public function requireMechanic(string $id): void

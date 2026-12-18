@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Booking\Domain\Enum\BookingStatus;
 use PDO;
 use RuntimeException;
 use Throwable;

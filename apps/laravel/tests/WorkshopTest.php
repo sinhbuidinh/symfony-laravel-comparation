@@ -1,10 +1,11 @@
 <?php
 
 use App\AuditAction;
-use App\Booking;
-use App\BookingAction;
-use App\BookingRepository;
-use App\BookingStatus;
+use App\Booking\Domain\Booking;
+use App\Booking\Domain\BookingInterval;
+use App\Booking\Domain\Enum\BookingAction;
+use App\Booking\Domain\Enum\BookingStatus;
+use App\Booking\Infrastructure\Persistence\BookingRepository;
 use App\SqlState;
 use App\StaffRole;
 use Illuminate\Contracts\Http\Kernel;
@@ -121,6 +122,7 @@ final class WorkshopTest extends TestCase
             $this->api(Request::METHOD_POST, "bookings/$second/".BookingAction::Reschedule->value, 409, $slot);
             $this->api(Request::METHOD_POST, "bookings/$id/".BookingAction::Reschedule->value, 200, $next);
             self::assertTrue($this->api(Request::METHOD_GET, $url, 200)['available']);
+            $this->api(Request::METHOD_POST, "bookings/$second/reschedule", 409, ['starts_at' => 'bad']);
             $result = $this->api(Request::METHOD_GET, 'bookings?date=2030-01-01&status='.BookingStatus::Active->value."&customer_id=$customer&mechanic_id=$mechanic&per_page=1", 200);
             self::assertSame(1, $result['meta']['total']);
             self::assertSame($id, $result['data'][0]['id']);
@@ -132,7 +134,10 @@ final class WorkshopTest extends TestCase
             $repo = new BookingRepository;
             try {
                 $repo->transaction(function () use ($repo, $base, $slot) {
-                    $repo->save(new Booking($base + $slot + ['status' => BookingStatus::Active->value]));
+                    $interval = new BookingInterval(new DateTimeImmutable($slot['starts_at']), new DateTimeImmutable($slot['ends_at']));
+                    $repo->save(Booking::create(
+                        $base['customer_id'], $base['vehicle_id'], $base['service_id'], $base['mechanic_id'], $interval,
+                    ));
                     throw new RuntimeException('history failure');
                 });
                 self::fail();
@@ -140,7 +145,21 @@ final class WorkshopTest extends TestCase
                 self::assertSame('history failure', $e->getMessage());
             }
             self::assertTrue($this->api(Request::METHOD_GET, $url, 200)['available']);
+            $history = $db->query("SELECT actor_id, reason, old_status, new_status FROM booking_histories WHERE booking_id=$second ORDER BY id")->fetchAll(PDO::FETCH_ASSOC);
+            self::assertCount(2, $history);
+            self::assertSame([
+                'actor_id' => $this->sessions[StaffRole::Admin->value][1],
+                'reason' => 'Unavailable',
+                'old_status' => BookingStatus::Active->value,
+                'new_status' => BookingStatus::Cancelled->value,
+            ], $history[1]);
             $this->assertConcurrentWritesBlocked($db, $dsn, $id, $second);
+            $otherMechanic = $db->query("INSERT INTO mechanics(name) VALUES ('$token') RETURNING id")->fetchColumn();
+            $parallel = $this->api(Request::METHOD_POST, 'bookings', 201, [
+                'mechanic_id' => $otherMechanic,
+                'starts_at' => '2030-01-01T17:00:00.123+07:00',
+            ] + $base + $next);
+            self::assertSame('2030-01-01T10:00:00.123000Z', $parallel['starts_at']);
             $unassigned = $this->api(Request::METHOD_POST, 'bookings', 201, ['mechanic_id' => null] + $base + $next);
             self::assertNull($unassigned['mechanic_id']);
             $this->api(Request::METHOD_POST, "bookings/$id/".BookingAction::Reschedule->value, 200, array_intersect_key($unassigned, $slot));
@@ -154,7 +173,7 @@ final class WorkshopTest extends TestCase
                 DELETE FROM vehicles WHERE customer_id=$customer;
                 DELETE FROM customers WHERE id=$customer;
                 DELETE FROM services WHERE id=$service;
-                DELETE FROM mechanics WHERE id=$mechanic");
+                DELETE FROM mechanics WHERE name='$token'");
         }
     }
 
