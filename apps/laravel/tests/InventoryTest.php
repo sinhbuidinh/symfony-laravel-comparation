@@ -7,7 +7,7 @@ use App\Inventory\Infrastructure\Persistence\InventoryConnection;
 use App\Inventory\Infrastructure\Persistence\StockRepository;
 use App\SqlState;
 use App\StaffRole;
-use App\WorkOrderStatus;
+use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;

@@ -5,6 +5,7 @@ namespace App;
 use App\Inventory\Presentation\Http\InventoryCsvController;
 use App\Inventory\Presentation\Http\SparePartController;
 use App\Inventory\Presentation\Http\StockController;
+use App\WorkOrder\Presentation\Http\WorkOrderController;
 
 enum ApiAction: string
 {

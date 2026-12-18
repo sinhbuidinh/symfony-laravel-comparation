@@ -2,6 +2,8 @@
 
 namespace App;
 
+use App\Shared\Input;
+use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use PDO;
@@ -40,7 +42,7 @@ final class InvoiceRepository
 
     public function write(int $id, object $input, bool $void): array
     {
-        $actor = WorkOrderWorkflow::number($input->actor_id ?? null);
+        $actor = Input::number($input->actor_id ?? null);
         $this->db->beginTransaction();
         try {
             $orderId = $void ? $this->get($id)['work_order_id'] : $id;
@@ -52,7 +54,7 @@ final class InvoiceRepository
                 throw new DomainException('Expected an unpaid work order awaiting payment.');
             }
             if ($void) {
-                $reason = WorkOrderWorkflow::required($input->reason ?? null, 'reason');
+                $reason = Input::required($input->reason ?? null, 'reason');
                 if (! $this->rows('UPDATE invoices SET status = ?, void_reason = ?, voided_by = ?, voided_at = clock_timestamp()
                     WHERE id = ? AND status = ? RETURNING id', [InvoiceStatus::Void->value, $reason, $actor, $id, InvoiceStatus::Issued->value])) {
                     throw new DomainException('Invoice already void.');
@@ -72,7 +74,7 @@ final class InvoiceRepository
 
     private function issue(array $order, int $actor, object $input): int
     {
-        $promotion = isset($input->promotion) ? WorkOrderWorkflow::required($input->promotion, 'promotion') : null;
+        $promotion = isset($input->promotion) ? Input::required($input->promotion, 'promotion') : null;
         $rate = getenv('INVOICE_TAX_BPS');
         $tax = $rate === false ? self::DEFAULT_TAX_BPS : filter_var($rate, FILTER_VALIDATE_INT);
         if ($tax === false || $tax < 0 || $tax > Money::BASIS_POINTS) {

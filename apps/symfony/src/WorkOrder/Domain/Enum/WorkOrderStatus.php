@@ -1,6 +1,6 @@
 <?php
 
-namespace App;
+namespace App\WorkOrder\Domain\Enum;
 
 enum WorkOrderStatus: string
 {

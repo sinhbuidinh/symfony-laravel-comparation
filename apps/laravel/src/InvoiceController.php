@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Shared\Input;
 use DomainException;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
@@ -15,7 +16,7 @@ final class InvoiceController
 
     public function detail(string $id): JsonResponse
     {
-        return $this->respond(fn () => $this->repository->get(WorkOrderWorkflow::number($id)));
+        return $this->respond(fn () => $this->repository->get(Input::number($id)));
     }
 
     public function generate(Request $request, string $id): JsonResponse
@@ -38,7 +39,7 @@ final class InvoiceController
 
             $input->actor_id = $request->attributes->get(Staff::REQUEST_ATTRIBUTE)['id'];
 
-            return $this->repository->write(WorkOrderWorkflow::number($id), $input, $void);
+            return $this->repository->write(Input::number($id), $input, $void);
         }, $void ? JsonResponse::HTTP_OK : JsonResponse::HTTP_CREATED);
     }
 

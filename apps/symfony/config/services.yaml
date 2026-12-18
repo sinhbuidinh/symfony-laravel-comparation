@@ -49,8 +49,17 @@ services:
   App\Inventory\Presentation\Http\StockController:
     autowire: true
     tags: [controller.service_arguments]
-  App\WorkOrderRepository: ~
-  App\WorkOrderController:
+  App\WorkOrder\Application\WorkOrderStore: '@App\WorkOrder\Infrastructure\Persistence\WorkOrderRepository'
+  App\WorkOrder\Infrastructure\Persistence\WorkOrderRepository: ~
+  App\WorkOrder\Application\CreateWorkOrder:
+    autowire: true
+  App\WorkOrder\Application\AssignMechanic:
+    autowire: true
+  App\WorkOrder\Application\TransitionWorkOrder:
+    autowire: true
+  App\WorkOrder\Application\WorkOrderQuery:
+    autowire: true
+  App\WorkOrder\Presentation\Http\WorkOrderController:
     autowire: true
     tags: [controller.service_arguments]
   App\BookingRepository: ~
@@ -70,7 +79,8 @@ services:
   App\Accounts: ~
   App\StaffProvider:
     autowire: true
-  App\WorkshopPolicy: ~
+  App\WorkshopPolicy:
+    autowire: true
   App\WorkshopVoter:
     autowire: true
     tags: [security.voter]

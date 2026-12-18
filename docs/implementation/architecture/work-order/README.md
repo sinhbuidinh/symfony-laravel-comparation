@@ -1,8 +1,8 @@
 # WorkOrder migration plan
 
-**Planned · Step 2 of 9.** Follow [Inventory](../inventory/README.md) in the [migration order](../../architecture-apply.md#4-migrate-the-remaining-business-capabilities). Begin with phase 1 when this step is reached.
+**Complete · Step 2 of 9.** See the [verification results](../../../architecture/comparisons/03-work-order.md#verification) for both apps. [Booking](../booking/README.md) is next.
 
-WorkOrderRepository combines reads, writes and side effects. WorkOrderWorkflow already defines transitions. Use the [transition matrix](../../work-order-matrix.md) alongside the [role matrix](../../../requirements/07-security.md). Record any differences between the matrix, authentication code and tests before changing behavior.
+The authenticated staff session determines the actor. See the [migration trace](../../../architecture/comparisons/03-work-order.md#migration-trace-at-485666d) for differences between the [transition matrix](../../work-order-matrix.md) and [role matrix](../../../requirements/07-security.md).
 
 ## Instructions for contributors and AI agents
 
@@ -13,21 +13,21 @@ WorkOrderRepository combines reads, writes and side effects. WorkOrderWorkflow a
 
 ## Execution order
 
-- [ ] **1. Trace create, assignment, status change, detail, search and history through WorkOrderController.** Capture actor identity, version checks and each emitted event.
-- [ ] **2. Move WorkOrderStatus and WorkOrderWorkflow.** Separate decoding of actor, version, estimate and completed items from transition guards. Find external callers of number() and required() before moving those helpers.
-- [ ] **3. Extract creation and assignment.** Validate the vehicle and any linked active booking. Keep assignment history distinct from transition history and verify active mechanic requirements.
-- [ ] **4. Extract transitions.** Lock the order and recheck version, permission, assignment and payment evidence. Persist the new version, history and existing outbox records in one transaction.
-- [ ] **5. Separate detail, search and history queries.** Apply mechanic visibility before pagination and enforce it on direct reads. Update both policy and voter callers.
-- [ ] **6. Verify the scenarios below.** Cover successful and rejected paths in both apps. Use plain PHP for isolated rules and real PostgreSQL sessions for database guarantees.
-- [ ] **7. Close the migration.** Remove superseded entry points once callers have moved. Check stale references, record exceptions and link evidence from the parent checklist. Continue with [Booking](../booking/README.md).
+- [x] **1. Trace create, assignment, status change, detail, search and history through WorkOrderController.** Capture actor identity, version checks and each emitted event.
+- [x] **2. Move WorkOrderStatus and WorkOrderWorkflow.** Separate decoding of actor, version, estimate and completed items from transition guards. Find external callers of number() and required() before moving those helpers.
+- [x] **3. Extract creation and assignment.** Validate the vehicle and any linked active booking. Keep assignment history distinct from transition history and verify active mechanic requirements.
+- [x] **4. Extract transitions.** Lock the order and recheck version, permission, assignment and payment evidence. Persist the new version, history and existing outbox records in one transaction.
+- [x] **5. Separate detail, search and history queries.** Apply mechanic visibility before pagination and enforce it on direct reads. Update both policy and voter callers.
+- [x] **6. Verify the scenarios below.** Cover successful and rejected paths in both apps. Use plain PHP for isolated rules and real PostgreSQL sessions for database guarantees.
+- [x] **7. Close the migration.** Remove superseded entry points once callers have moved. Check stale references, record exceptions and link evidence from the parent checklist. Continue with [Booking](../booking/README.md).
 
-## Proposed code ownership
+## Code ownership
 
-Review the current [Laravel](../../../../apps/laravel/src/) and [Symfony](../../../../apps/symfony/src/) sources. Use `src/WorkOrder/` in each application. The names below are proposals. Keep simple operations small and introduce contracts only where callers need isolation.
+Review the current [Laravel](../../../../apps/laravel/src/) and [Symfony](../../../../apps/symfony/src/) sources. Use `src/WorkOrder/` in each application. Keep simple operations small and introduce contracts only where callers need isolation.
 
 | Location | Responsibility |
 |---|---|
-| Domain/Workflow | WorkOrderWorkflow and WorkOrderStatus own the allowed edges and guards. |
+| Domain/Workflow and Domain/Enum | WorkOrderWorkflow and WorkOrderStatus own the allowed edges and guards. |
 | Application | CreateWorkOrder, AssignMechanic, TransitionWorkOrder and scoped queries coordinate actors and versions. |
 | Infrastructure/Persistence | WorkOrderRepository handles locks, SQL, history and outbox writes on one connection. |
 | Presentation/Http | WorkOrderController maps requests, conflicts and forbidden responses. |

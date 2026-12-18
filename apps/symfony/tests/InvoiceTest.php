@@ -8,7 +8,7 @@ use App\Money;
 use App\PricingEngine;
 use App\PromotionCode;
 use App\SqlState;
-use App\WorkOrderStatus;
+use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;

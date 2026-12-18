@@ -1,17 +1,30 @@
 <?php
 
-namespace App;
+namespace App\WorkOrder\Presentation\Http;
 
+use App\ApiError;
+use App\Shared\Input;
+use App\SqlState;
+use App\Staff;
+use App\WorkOrder\Application\AssignMechanic;
+use App\WorkOrder\Application\CreateWorkOrder;
+use App\WorkOrder\Application\TransitionWorkOrder;
+use App\WorkOrder\Application\WorkOrderQuery;
 use DomainException;
+use Illuminate\Http\Request;
 use InvalidArgumentException;
 use PDOException;
 use Symfony\Component\HttpFoundation\JsonResponse;
-use Symfony\Component\HttpFoundation\Request;
 use UnexpectedValueException;
 
 final class WorkOrderController
 {
-    public function __construct(private WorkOrderRepository $repository) {}
+    public function __construct(
+        private CreateWorkOrder $create,
+        private AssignMechanic $assignMechanic,
+        private TransitionWorkOrder $transitionOrder,
+        private WorkOrderQuery $orders,
+    ) {}
 
     public function orders(Request $request): JsonResponse
     {
@@ -19,17 +32,17 @@ final class WorkOrderController
             return $this->write($request);
         }
 
-        return $this->respond(fn () => $this->repository->search($request->query->all(), $request->attributes->get(Staff::REQUEST_ATTRIBUTE)['mechanic_id']));
+        return $this->respond(fn () => $this->orders->search($request->query->all(), $request->attributes->get(Staff::REQUEST_ATTRIBUTE)['mechanic_id']));
     }
 
-    public function detail(string $id): JsonResponse
+    public function detail(Request $request, string $id): JsonResponse
     {
-        return $this->respond(fn () => $this->repository->get(WorkOrderWorkflow::number($id)));
+        return $this->respond(fn () => $this->orders->detail(Input::number($id), $request->attributes->get(Staff::REQUEST_ATTRIBUTE)['mechanic_id']));
     }
 
-    public function history(string $id): JsonResponse
+    public function history(Request $request, string $id): JsonResponse
     {
-        return $this->respond(fn () => $this->repository->history(WorkOrderWorkflow::number($id)));
+        return $this->respond(fn () => $this->orders->history(Input::number($id), $request->attributes->get(Staff::REQUEST_ATTRIBUTE)['mechanic_id']));
     }
 
     public function transition(Request $request, string $id): JsonResponse
@@ -49,9 +62,17 @@ final class WorkOrderController
             if (! is_object($input)) {
                 throw new InvalidArgumentException('Expected a JSON object.');
             }
-            $actor = $request->attributes->get(Staff::REQUEST_ATTRIBUTE)['id'];
+            $actor = $request->attributes->get(Staff::REQUEST_ATTRIBUTE);
+            $reason = isset($input->reason) ? Input::required($input->reason, 'reason') : null;
+            if ($id === null) {
+                return $this->create->execute($input, $actor['id'], $reason);
+            }
+            $orderId = Input::number($id);
+            $version = $input->version ?? null;
 
-            return $this->repository->write($id === null ? null : WorkOrderWorkflow::number($id), $input, $actor, $assign);
+            return $assign
+                ? $this->assignMechanic->execute($orderId, $version, $input->mechanic_id ?? null, $actor['id'])
+                : $this->transitionOrder->execute($orderId, $version, $input, $actor, $reason);
         }, $id === null ? JsonResponse::HTTP_CREATED : JsonResponse::HTTP_OK);
     }
 

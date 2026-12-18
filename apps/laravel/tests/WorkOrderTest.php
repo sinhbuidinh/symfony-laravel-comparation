@@ -2,8 +2,10 @@
 
 use App\EventType;
 use App\StaffRole;
-use App\WorkOrderStatus;
-use App\WorkOrderWorkflow;
+use App\WorkOrder\Application\TransitionWorkOrder;
+use App\WorkOrder\Domain\Enum\WorkOrderStatus;
+use App\WorkOrder\Domain\Workflow\WorkOrderWorkflow;
+use App\WorkOrder\Infrastructure\Persistence\WorkOrderRepository;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -32,6 +34,7 @@ final class WorkOrderTest extends TestCase
     {
         $this->api(Request::METHOD_GET, 'work-orders/0', 422);
         $this->api(Request::METHOD_GET, 'work-orders/'.PHP_INT_MAX, 404);
+        $this->api(Request::METHOD_POST, 'work-orders/'.PHP_INT_MAX.'/transitions', 404, ['status' => WorkOrderStatus::Inspecting->value]);
         $this->api(Request::METHOD_GET, 'work-orders?status=unknown', 422);
         $this->api(Request::METHOD_POST, 'work-orders', 422);
         $this->api(Request::METHOD_POST, 'work-orders', 422, ['vehicle_id' => PHP_INT_MAX]);
@@ -91,10 +94,17 @@ final class WorkOrderTest extends TestCase
                 $db->exec("DELETE FROM work_orders WHERE id=$other");
             }
             $change(WorkOrderStatus::InProgress, 403, [], $this->session(StaffRole::Receptionist));
+            $db->exec("UPDATE mechanics SET active=false WHERE id=$mechanic");
+            $change(WorkOrderStatus::InProgress, 409);
+            $db->exec("UPDATE mechanics SET active=true WHERE id=$mechanic");
             $change(WorkOrderStatus::InProgress, 200, [], $tech);
             $change(WorkOrderStatus::OnHold, 422);
             $change(WorkOrderStatus::OnHold, 200, ['reason' => 'Parts']);
+            $db->exec("UPDATE mechanics SET active=false WHERE id=$mechanic");
+            $change(WorkOrderStatus::InProgress, 409);
+            $db->exec("UPDATE mechanics SET active=true WHERE id=$mechanic");
             $change(WorkOrderStatus::InProgress);
+            self::assertSame([6], $db->query("SELECT (payload->>'version')::int FROM outbox_messages WHERE payload->>'work_order_id'='$id' AND event_type='".EventType::WorkOrderStarted->value."'")->fetchAll(PDO::FETCH_COLUMN));
             $change(WorkOrderStatus::WaitingForPayment, 409, ['completed_items' => []]);
             $change(WorkOrderStatus::WaitingForPayment, 409, ['completed_items' => ['other']]);
             $change(WorkOrderStatus::WaitingForPayment, 200, ['completed_items' => ['belt']]);
@@ -122,6 +132,120 @@ final class WorkOrderTest extends TestCase
                 DELETE FROM mechanics WHERE name='$token';
                 DELETE FROM vehicles WHERE customer_id=$customer;
                 DELETE FROM customers WHERE id=$customer");
+        }
+    }
+
+    public function test_booking_concurrency_and_atomic_outbox(): void
+    {
+        $db = new PDO('pgsql:host='.getenv('DB_HOST').';dbname='.getenv('DB_DATABASE'), getenv('DB_USERNAME'), getenv('DB_PASSWORD'));
+        $key = bin2hex(random_bytes(6));
+        $customer = $this->api(Request::METHOD_POST, 'customers', 201, ['name' => 'Test', 'phone' => '12345', 'email' => $key.'@example.org'])['id'];
+        try {
+            $vehicles = [];
+            foreach (['A', 'B'] as $prefix) {
+                $vehicles[] = $this->api(Request::METHOD_POST, "customers/$customer/vehicles", 201, ['plate_number' => $prefix.substr($key, 0, 8), 'make' => 'Honda', 'model' => 'City', 'year' => 2020])['id'];
+            }
+            $service = $db->query("INSERT INTO services(code,name) VALUES ('$key','Check') RETURNING id")->fetchColumn();
+            $booking = $db->query("INSERT INTO bookings(customer_id,vehicle_id,service_id,starts_at,ends_at,status) VALUES ($customer,$vehicles[0],$service,now(),now()+interval '1 hour','active') RETURNING id")->fetchColumn();
+            $this->api(Request::METHOD_POST, 'work-orders', 422, ['vehicle_id' => $vehicles[1], 'booking_id' => $booking]);
+            $body = ['vehicle_id' => $vehicles[0], 'booking_id' => $booking];
+            $order = $this->api(Request::METHOD_POST, 'work-orders', 201, $body);
+            $id = $order['id'];
+            self::assertSame([WorkOrderStatus::Draft->value, 1, $booking], [$order['status'], $order['version'], $order['booking_id']]);
+            $db->exec("UPDATE bookings SET status='cancelled' WHERE id=$booking");
+            $this->api(Request::METHOD_POST, 'work-orders', 422, $body);
+            $this->raceInspections($db, $id);
+            $path = "work-orders/$id";
+            $before = $this->api(Request::METHOD_GET, $path, 200);
+            self::assertSame(2, $before['version']);
+            self::assertSame(WorkOrderStatus::Inspecting->value, $before['status']);
+
+            // Shadow the outbox only in this session. Its insert must fail after history is written.
+            $db->exec('CREATE TEMP TABLE outbox_messages(event_type text CHECK (false), payload jsonb)');
+            $transition = new TransitionWorkOrder(new WorkOrderRepository($db));
+            $input = (object) ['status' => WorkOrderStatus::WaitingForApproval->value, 'estimate' => [(object) ['name' => 'belt', 'amount_cents' => 500]]];
+            try {
+                $transition->execute($id, 2, $input, ['role' => StaffRole::Admin->value, 'id' => $order['created_by']], null);
+                self::fail('Expected outbox failure.');
+            } catch (PDOException $e) {
+                self::assertSame('23514', $e->getCode());
+            } finally {
+                $db->exec('DROP TABLE pg_temp.outbox_messages');
+            }
+            self::assertSame($before, $this->api(Request::METHOD_GET, $path, 200));
+            self::assertSame([1, 2], array_column($this->api(Request::METHOD_GET, "$path/history", 200), 'version'));
+            self::assertSame(1, $db->query("SELECT count(*) FROM outbox_messages WHERE payload->>'work_order_id'='$id'")->fetchColumn());
+        } finally {
+            $ids = "SELECT id FROM work_orders WHERE vehicle_id IN (SELECT id FROM vehicles WHERE customer_id=$customer)";
+            $db->exec("DELETE FROM public.outbox_messages WHERE payload->>'work_order_id' IN (SELECT id::text FROM ($ids) AS orders);
+                DELETE FROM work_order_history WHERE work_order_id IN ($ids);
+                DELETE FROM work_orders WHERE id IN ($ids);
+                DELETE FROM bookings WHERE customer_id=$customer;
+                DELETE FROM services WHERE code='$key';
+                DELETE FROM vehicles WHERE customer_id=$customer;
+                DELETE FROM customers WHERE id=$customer");
+        }
+    }
+
+    private function raceInspections(PDO $db, int $id): void
+    {
+        $script = <<<'PHP'
+            require 'vendor/autoload.php';
+            $app = require 'bootstrap/app.php';
+            $kernel = $app->make(Illuminate\Contracts\Http\Kernel::class);
+            $request = Illuminate\Http\Request::create('/api/work-orders/'.$argv[1].'/transitions', 'POST', [], [], [], ['HTTP_AUTHORIZATION' => 'Bearer '.trim(stream_get_contents(STDIN)), 'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], $argv[2]);
+            $response = $kernel->handle($request);
+            $kernel->terminate($request, $response);
+            exit(match ($response->getStatusCode()) { 200 => 0, 409 => 2, default => 1 });
+            PHP;
+        $workers = [];
+        $db->beginTransaction();
+        try {
+            $db->query("SELECT id FROM work_orders WHERE id=$id FOR UPDATE");
+            foreach (['belt', 'wheel'] as $finding) {
+                $body = ['version' => 1, 'status' => WorkOrderStatus::Inspecting->value, 'findings' => $finding];
+                $workers[] = proc_open([PHP_BINARY, '-r', $script, (string) $id, json_encode($body)], [0 => ['pipe', 'r']], $pipes, dirname(__DIR__));
+                fwrite($pipes[0], $this->session());
+                fclose($pipes[0]);
+            }
+            for ($i = 0; $i < 400; $i++) {
+                $db->exec('SELECT pg_stat_clear_snapshot()');
+                $waiting = $db->query("SELECT count(*) FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE 'SELECT * FROM work_orders WHERE id = % FOR UPDATE%'")->fetchColumn();
+                if ($waiting >= 2) {
+                    break;
+                }
+                usleep(25000);
+            }
+        } finally {
+            $db->rollBack();
+            $statuses = array_map('proc_close', $workers);
+        }
+        self::assertGreaterThanOrEqual(2, $waiting);
+        sort($statuses);
+        self::assertSame([0, 2], $statuses);
+    }
+
+    public function test_missing_transition_guards(): void
+    {
+        foreach ([
+            [WorkOrderStatus::Draft, WorkOrderStatus::Inspecting],
+            [WorkOrderStatus::Inspecting, WorkOrderStatus::WaitingForApproval],
+            [WorkOrderStatus::WaitingForApproval, WorkOrderStatus::Approved],
+            [WorkOrderStatus::WaitingForApproval, WorkOrderStatus::Rejected],
+            [WorkOrderStatus::InProgress, WorkOrderStatus::OnHold],
+            [WorkOrderStatus::InProgress, WorkOrderStatus::WaitingForPayment],
+            [WorkOrderStatus::Draft, WorkOrderStatus::Cancelled],
+            [WorkOrderStatus::Inspecting, WorkOrderStatus::Cancelled],
+            [WorkOrderStatus::WaitingForApproval, WorkOrderStatus::Cancelled],
+            [WorkOrderStatus::Approved, WorkOrderStatus::Cancelled],
+        ] as [$from, $target]) {
+            $order = ['status' => $from->value, 'estimate' => [], 'findings' => null];
+            try {
+                WorkOrderWorkflow::advance($order, (object) ['status' => $target->value]);
+                self::fail("Missing guard for {$from->value} -> {$target->value}");
+            } catch (InvalidArgumentException|DomainException $e) {
+                self::assertNotEmpty($e->getMessage());
+            }
         }
     }
 

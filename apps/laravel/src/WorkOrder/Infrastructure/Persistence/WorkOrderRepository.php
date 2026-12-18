@@ -1,7 +1,12 @@
 <?php
 
-namespace App;
+namespace App\WorkOrder\Infrastructure\Persistence;
 
+use App\BookingStatus;
+use App\EventType;
+use App\InvoiceStatus;
+use App\WorkOrder\Application\WorkOrderStore;
+use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -9,18 +14,18 @@ use PDO;
 use Throwable;
 use UnexpectedValueException;
 
-final class WorkOrderRepository
+final class WorkOrderRepository implements WorkOrderStore
 {
-    private PDO $db;
+    public function __construct(private ?PDO $db = null) {}
 
-    public function __construct()
+    private function connection(): PDO
     {
-        $this->db = DB::connection()->getPdo();
+        return $this->db ??= DB::connection()->getPdo();
     }
 
     private function rows(string $sql, array $params): array
     {
-        $statement = $this->db->prepare($sql);
+        $statement = $this->connection()->prepare($sql);
         $statement->execute($params);
         $rows = $statement->fetchAll(PDO::FETCH_ASSOC);
         foreach ($rows as &$row) {
@@ -42,43 +47,31 @@ final class WorkOrderRepository
 
     public function history(int $id): array
     {
-        $this->get($id);
-
         return $this->rows('SELECT * FROM work_order_history WHERE work_order_id = ? ORDER BY version', [$id]);
     }
 
-    public function search(array $filters, ?int $mechanic): array
+    public function search(?int $mechanic, ?int $vehicle, ?WorkOrderStatus $status, int $page, int $size): array
     {
-        $page = WorkOrderWorkflow::number($filters['page'] ?? 1, Pagination::MAX_PAGE);
-        $size = WorkOrderWorkflow::number($filters['per_page'] ?? Pagination::DEFAULT_SIZE, Pagination::MAX_SIZE);
         $sql = 'SELECT * FROM work_orders WHERE true';
         $params = [];
         if ($mechanic !== null) {
             $sql .= ' AND mechanic_id = ?';
             $params[] = $mechanic;
         }
-        if (isset($filters['vehicle_id'])) {
+        if ($vehicle !== null) {
             $sql .= ' AND vehicle_id = ?';
-            $params[] = WorkOrderWorkflow::number($filters['vehicle_id']);
+            $params[] = $vehicle;
         }
-        if (isset($filters['status'])) {
-            if (! is_string($filters['status']) || ! WorkOrderStatus::tryFrom($filters['status'])) {
-                throw new InvalidArgumentException('Unknown status.');
-            }
+        if ($status !== null) {
             $sql .= ' AND status = ?';
-            $params[] = $filters['status'];
+            $params[] = $status->value;
         }
 
-        return [
-            'data' => $this->rows($sql.' ORDER BY id DESC LIMIT ? OFFSET ?', [...$params, $size, ($page - 1) * $size]),
-            'page' => $page, 'per_page' => $size,
-        ];
+        return $this->rows($sql.' ORDER BY id DESC LIMIT ? OFFSET ?', [...$params, $size, ($page - 1) * $size]);
     }
 
-    private function create(object $input, int $actor): array
+    public function create(int $vehicle, ?int $booking, int $actor): array
     {
-        $vehicle = WorkOrderWorkflow::number($input->vehicle_id ?? null);
-        $booking = isset($input->booking_id) ? WorkOrderWorkflow::number($input->booking_id) : null;
         if ($booking && ! $this->rows('SELECT id FROM bookings WHERE id = ? AND vehicle_id = ? AND status = ? FOR SHARE', [$booking, $vehicle, BookingStatus::Active->value])) {
             throw new InvalidArgumentException('Expected an active booking for this vehicle.');
         }
@@ -86,67 +79,50 @@ final class WorkOrderRepository
         return $this->rows('INSERT INTO work_orders(vehicle_id, booking_id, created_by) VALUES (?, ?, ?) RETURNING *', [$vehicle, $booking, $actor])[0];
     }
 
-    private function activeMechanic(?int $id): void
+    public function activeMechanic(?int $id): void
     {
         if (! $id || ! $this->rows('SELECT id FROM mechanics WHERE id = ? AND active FOR SHARE', [$id])) {
             throw new DomainException('An active mechanic is required.');
         }
     }
 
-    private function update(array $order, object $input, int $actor, bool $assign): array
+    public function assign(int $id, int $mechanic, int $actor): array
     {
-        if ($order['version'] !== WorkOrderWorkflow::number($input->version ?? null)) {
-            throw new DomainException('Stale version. Reload the work order.');
-        }
-        if ($assign) {
-            if ($order['mechanic_id'] || ! WorkOrderStatus::from($order['status'])->allows(WorkOrderStatus::Cancelled)) {
-                throw new DomainException('Assignment unavailable.');
-            }
-            $mechanic = WorkOrderWorkflow::number($input->mechanic_id ?? null);
-            $this->activeMechanic($mechanic);
+        return $this->rows('UPDATE work_orders SET mechanic_id = ?, assigned_by = ?, version = version + 1 WHERE id = ? RETURNING *', [$mechanic, $actor, $id])[0];
+    }
 
-            return $this->rows('UPDATE work_orders SET mechanic_id = ?, assigned_by = ?, version = version + 1 WHERE id = ? RETURNING *', [$mechanic, $actor, $order['id']])[0];
+    public function requirePayment(int $id): void
+    {
+        if (! $this->rows('SELECT invoice_ref FROM work_order_paid_invoices p WHERE work_order_id = ? AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.work_order_id = p.work_order_id AND i.status = ?) FOR SHARE', [$id, InvoiceStatus::Void->value])) {
+            throw new DomainException('Invoice payment required.');
         }
-        $next = WorkOrderWorkflow::advance($order, $input);
-        switch (WorkOrderStatus::from($next['status'])) {
-            case WorkOrderStatus::InProgress:
-                $this->activeMechanic($order['mechanic_id']);
-                break;
-            case WorkOrderStatus::Completed:
-                if (! $this->rows('SELECT invoice_ref FROM work_order_paid_invoices p WHERE work_order_id = ? AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.work_order_id = p.work_order_id AND i.status = ?) FOR SHARE', [$order['id'], InvoiceStatus::Void->value])) {
-                    throw new DomainException('Invoice payment required.');
-                }
-                break;
-        }
+    }
 
+    public function save(int $id, array $next): array
+    {
         return $this->rows('UPDATE work_orders SET status = ?, findings = ?, estimate = ?, completed_items = ?, version = version + 1 WHERE id = ? RETURNING *', [
             $next['status'], $next['findings'],
             isset($next['estimate']) ? json_encode($next['estimate']) : null,
             isset($next['completed_items']) ? json_encode($next['completed_items']) : null,
-            $order['id'],
+            $id,
         ])[0];
     }
 
-    public function write(?int $id, object $input, int $actor, bool $assign): array
+    public function transaction(callable $action): array
     {
-        $reason = isset($input->reason) ? WorkOrderWorkflow::required($input->reason, 'reason') : null;
-        $this->db->beginTransaction();
+        $this->connection()->beginTransaction();
         try {
-            $before = $id ? $this->get($id, true) : null;
-            $order = $before ? $this->update($before, $input, $actor, $assign) : $this->create($input, $actor);
-            if (! $assign) {
-                $this->record($order, $before['status'] ?? null, $actor, $reason);
-            }
-            $this->db->commit();
+            $order = $action();
+            $this->connection()->commit();
 
             return $order;
         } catch (Throwable $e) {
-            $this->db->rollBack();
+            $this->connection()->rollBack();
             throw $e;
         }
     }
 
-    private function record(array $order, ?string $old, int $actor, ?string $reason): void
+    public function record(array $order, ?string $old, int $actor, ?string $reason): void
     {
         $this->rows('INSERT INTO work_order_history(work_order_id, version, old_status, new_status, actor_id, reason) VALUES (?, ?, ?, ?, ?, ?)',
             [$order['id'], $order['version'], $old, $order['status'], $actor, $reason]);

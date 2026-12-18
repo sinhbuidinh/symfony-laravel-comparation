@@ -7,7 +7,7 @@ use App\Money;
 use App\PricingEngine;
 use App\PromotionCode;
 use App\SqlState;
-use App\WorkOrderStatus;
+use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;

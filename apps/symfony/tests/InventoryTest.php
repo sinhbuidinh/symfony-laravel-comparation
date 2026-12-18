@@ -8,7 +8,7 @@ use App\Inventory\Infrastructure\Persistence\StockRepository;
 use App\Kernel;
 use App\SqlState;
 use App\StaffRole;
-use App\WorkOrderStatus;
+use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
