@@ -30,6 +30,36 @@ sh scripts/test-laravel.sh
 sh scripts/contract-tests.sh
 ```
 
+## Notification workers
+
+After migrating, run one worker per app. Review existing unpublished events before
+connecting a real provider. The worker processes the backlog including old bookings.
+Export `EMAIL_PROVIDER_URL` and optionally `EMAIL_PROVIDER_TOKEN` in the host shell.
+
+```sh
+docker compose exec -T -e EMAIL_PROVIDER_URL -e EMAIL_PROVIDER_TOKEN symfony php /scripts/notifications.php work
+docker compose exec -T -e EMAIL_PROVIDER_URL -e EMAIL_PROVIDER_TOKEN laravel php /scripts/notifications.php work
+```
+
+Run the commands in separate terminals or supervise them for automatic restart.
+The endpoint must accept JSON POST with `event_id`, `email`, `subject` and `body`,
+return 2xx on acceptance and deduplicate the `Idempotency-Key` header (event UUID)
+across retries and manual replays. Use HTTPS for real recipients. The token goes
+in the Authorization header as a bearer token.
+
+The worker scans active appointments within 24 hours once a minute. It skips
+cancelled, expired and rescheduled reminders at consumption. For one-off runs,
+use `reminders`, `publish` or `consume` in place of `work`. Only delivery needs
+provider settings. Inspect failures and replay after fixing their cause with
+the following commands, substituting the app name and event UUID as needed.
+
+```sh
+docker compose exec -T symfony php /scripts/notifications.php failed
+docker compose exec -T symfony php /scripts/notifications.php retry EVENT_UUID
+```
+
+See [ordering, retries and queue storage](docs/architecture/comparisons/06-notification.md).
+
 ## Try the API with Postman or cURL
 
 Follow the [Laravel guide](docs/laravel/README.md) or [Symfony guide](docs/symfony/README.md).

@@ -74,7 +74,7 @@ final class WorkOrderTest extends TestCase
             $history = $this->api('GET', "$path/history", 200);
             self::assertSame([1, 2, 3, 4, 6, 7, 8, 9, 10], array_column($history, 'version'));
             self::assertSame([$actor], array_unique(array_column($history, 'actor_id')));
-            self::assertSame(5, $db->query("SELECT count(*) FROM outbox_messages WHERE payload->>'work_order_id'='$id'")->fetchColumn());
+            self::assertSame(6, $db->query("SELECT count(*) FROM outbox_messages WHERE payload->>'work_order_id'='$id'")->fetchColumn());
         } finally {
             $ids = "SELECT id FROM work_orders WHERE vehicle_id IN (SELECT id FROM vehicles WHERE customer_id=$customer)";
             $db->exec("DELETE FROM outbox_messages WHERE payload->>'work_order_id' IN (SELECT id::text FROM ($ids) AS orders);
