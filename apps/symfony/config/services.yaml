@@ -1,10 +1,52 @@
 services:
-  App\InventoryCsv: ~
-  App\InventoryCsvController:
+  App\Inventory\Application\Contract\ImportBatchRepositoryInterface: '@App\Inventory\Infrastructure\Persistence\ImportBatchRepository'
+  App\Inventory\Application\Contract\InventoryExportSource: '@App\Inventory\Infrastructure\Persistence\ImportBatchRepository'
+  App\Inventory\Application\Contract\InventoryReader: '@App\Inventory\Infrastructure\Csv\CsvReader'
+  App\Inventory\Application\Contract\InventoryWriter: '@App\Inventory\Infrastructure\Csv\CsvWriter'
+  App\Inventory\Domain\Service\InventoryRowValidator:
+    autowire: true
+  App\Inventory\Infrastructure\Csv\CsvReader:
+    autowire: true
+  App\Inventory\Infrastructure\Csv\CsvWriter:
+    autowire: true
+  App\Inventory\Infrastructure\Persistence\ImportBatchRepository:
+    autowire: true
+  App\Inventory\Application\Import\GetImportProgress:
+    autowire: true
+    public: true
+  App\Inventory\Application\Import\ProcessInventoryChunk:
+    autowire: true
+    public: true
+  App\Inventory\Application\Import\UploadInventory:
+    autowire: true
+    public: true
+  App\Inventory\Application\Export\ExportInventory:
+    autowire: true
+    public: true
+  App\Inventory\Presentation\Http\InventoryCsvController:
     autowire: true
     tags: [controller.service_arguments]
-  App\InventoryRepository: ~
-  App\InventoryController:
+  App\Inventory\Application\Contract\SparePartRepositoryInterface: '@App\Inventory\Infrastructure\Persistence\SparePartRepository'
+  App\Inventory\Application\Contract\StockRepositoryInterface: '@App\Inventory\Infrastructure\Persistence\StockRepository'
+  App\Inventory\Application\Contract\StockQueryInterface: '@App\Inventory\Infrastructure\Persistence\StockQuery'
+  App\Inventory\Infrastructure\Persistence\InventoryConnection:
+    autowire: true
+  App\Inventory\Infrastructure\Persistence\SparePartRepository:
+    autowire: true
+  App\Inventory\Infrastructure\Persistence\StockRepository:
+    autowire: true
+  App\Inventory\Infrastructure\Persistence\StockQuery:
+    autowire: true
+  App\Inventory\Application\Stock\ChangeStock:
+    autowire: true
+  App\Inventory\Application\SparePart\CreateSparePart:
+    autowire: true
+  App\Inventory\Application\SparePart\UpdateSparePart:
+    autowire: true
+  App\Inventory\Presentation\Http\SparePartController:
+    autowire: true
+    tags: [controller.service_arguments]
+  App\Inventory\Presentation\Http\StockController:
     autowire: true
     tags: [controller.service_arguments]
   App\WorkOrderRepository: ~

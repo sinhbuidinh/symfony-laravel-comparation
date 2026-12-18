@@ -1,15 +1,15 @@
 # Applying the modular architecture to Laravel and Symfony
 
-**Status — planned.** This checklist implements [ADR-007](../architecture/decisions/ADR-007-modular-monolith.md) and the [module guide](../architecture/modules.md). Each checkbox covers both applications. Mark it complete when the corresponding comparison links to evidence for both. Track partial work by framework in that comparison.
+**Status — in progress.** Both apps now use the [Inventory CSV module](../architecture/comparisons/08-import-export.md). [Inventory stock and ledger migration](../architecture/comparisons/05-inventory.md) is complete. WorkOrder is next. This checklist implements [ADR-007](../architecture/decisions/ADR-007-modular-monolith.md) and the [module guide](../architecture/modules.md). Each checkbox covers both applications. Mark it complete when the corresponding comparison links to evidence for both. Track partial work by framework in that comparison.
 
 The goal is to make business rules independently testable while preserving observable behavior. Keep existing URLs, HTTP methods, payloads, errors, permissions, database semantics, CLI output and delivery guarantees. Keep the current SQL and framework versions during the migration. Record newly discovered behavior gaps separately against the [requirements](../requirements/00-glossary.md).
 
 ## 1. Establish the baseline
 
-- [ ] Record the commit, framework versions, fixture sizes and environment in the relevant [comparison](../architecture/comparison-scorecard.md). Run the verification commands below before moving code. Identify existing failures.
+- [x] Record the commit, framework versions, fixture sizes and environment in the relevant [comparison](../architecture/comparison-scorecard.md). Run the verification commands below before moving code. Identify existing failures.
 - [ ] Map each entry point to a use case, rule owner, persistence boundary and acceptance scenario using the [requirement template](../requirements/TEMPLATE.md). Include scripts, workers and scheduled callers. Start with the [Week 6 mapping](week-06-security-import-export.md).
 - [ ] Add characterization tests where existing tests do not exercise a contract. Capture successful and rejected requests, persisted changes, rollback, authorization and retry behavior as applicable. Test protected operations with the relevant roles.
-- [ ] Measure the same 100,000-row import in each app. Record processing time, rows per second, peak memory, query count, failures and retries. Capture export memory separately. Retain the input and command details for the comparison.
+- [x] Measure the same 100,000-row import in each app. Record processing time, rows per second, peak memory, query count, failures and retries. Capture export memory separately. Retain the input and command details for the comparison.
 
 ## 2. Repeat this sequence for each feature
 
@@ -51,9 +51,9 @@ Use [requirement 08](../requirements/08-import-export.md) and the [CSV API](../a
 | Staging, batch ownership, results and checkpoints | Application/Contract/ImportBatchRepositoryInterface implemented by Infrastructure/Persistence/ImportBatchRepository |
 | CSV syntax and streaming output | Infrastructure/Csv/CsvReader and CsvWriter |
 
-- [ ] Replace direct construction in the import script before removing the existing facade. Preserve progress reporting, query and retry counters and the distinction between HTTP resume and continuous CLI processing.
-- [ ] Keep upload staging atomic. Preserve bounded parsing, header validation, malformed-row reporting and duplicate detection across chunks and existing parts.
-- [ ] Hold batch ownership on the same database session across chunk commits. Release it on all exits. Commit parts, row results and checkpoint together. Preserve retryable errors, limits and backoff. Test two competing workers and interruption before and after a commit.
+- [x] Replace direct construction in the import script before removing the existing facade. Preserve progress reporting, query and retry counters and the distinction between HTTP resume and continuous CLI processing.
+- [x] Keep upload staging atomic. Preserve bounded parsing, header validation, malformed-row reporting and duplicate detection across chunks and existing parts.
+- [x] Hold batch ownership on the same database session across chunk commits. Release it on all exits. Commit parts, row results and checkpoint together. Preserve retryable errors, limits and backoff. Test two competing workers and interruption before and after a commit.
 - [ ] Verify streaming export and rerun the baseline measurements. Explain any regression in the [CSV comparison](../architecture/comparisons/08-import-export.md) before using this design elsewhere.
 
 ## 4. Migrate the remaining business capabilities
@@ -62,15 +62,15 @@ Work through the rows in order. Each row includes the sequence in section 2. Use
 
 | Done | Module and evidence | Implementation work | Verify |
 |---|---|---|---|
-| [ ] | [Inventory](../architecture/comparisons/05-inventory.md) | Move StockOperation and separate stock changes from balance and ledger queries in InventoryRepository. | Concurrent movements, rejected changes and ledger consistency |
-| [ ] | [WorkOrder](../architecture/comparisons/03-work-order.md) | Extract write orchestration from WorkOrderRepository. Keep transitions in WorkOrderWorkflow, separate request parsing and preserve assignment checks, history and atomic side effects. | [Transition matrix](work-order-matrix.md), unauthorized actions, rollback and concurrent writes |
-| [ ] | [Booking](../architecture/comparisons/02-booking.md) | Replace Booking's public array with typed state and transition methods. Move BookingAction and BookingStatus. Bind BookingRepositoryInterface and AvailabilityCheckerInterface to the existing adapter where appropriate. | Create, cancel, reschedule, invalid transitions and simultaneous overlapping requests |
-| [ ] | [Workshop](../architecture/comparisons/01-customer-vehicle.md) | Separate ProfileInput decoding, customer and vehicle rules, profile writes and lookups. Publish mechanic availability or profile lookups needed by other modules. | Validation, ownership, uniqueness and profile lookup contracts |
-| [ ] | [Pricing](../architecture/comparisons/04-pricing-invoice.md) | Group PricingContext, PricingEngine, discounts and strategies. Keep strategy selection explicit and calculation independent of HTTP and SQL. | Same strategy contract, precedence, rounding and identical totals |
-| [ ] | [Invoice](../architecture/comparisons/04-pricing-invoice.md) | Extract generation and voiding from InvoiceRepository. Consume Pricing through its public API. Keep InvoiceStatus, LineKind and lifecycle rules together. | Persisted totals, duplicate generation, voiding and rollback |
-| [ ] | [Identity](../architecture/comparisons/07-security.md) | Split Accounts into staff and session operations and persistence. Move StaffRole and authentication adapters. Review WorkshopPolicy and WorkshopVoter rule by rule with resource owners. | [Role matrix](../requirements/07-security.md), assigned-only visibility, revocation and admin creation |
-| [ ] | [Notification](../architecture/comparisons/06-notification.md) | Separate NotificationCommand, worker orchestration and delivery adapters. Assign EventType and AuditAction to their contract owners. Preserve transactional outbox writes. | Duplicate delivery, retry, restart and failed transaction behavior |
-| [ ] | [Shared and bootstrap](../architecture/comparisons/00-foundation.md) | Review Money, Pagination, ApiError, SqlState, HealthController and HealthStatus. Share only identical semantics at the appropriate layer. Keep kernel, providers and route registration framework-specific. | Health probes, errors, pagination, container resolution and absence of feature dependencies in Shared |
+| [x] | [Inventory](../architecture/comparisons/05-inventory.md) | Follow the [Inventory migration plan](architecture/inventory/README.md) for spare parts, stock operations, balances and ledger queries. | Concurrent movements, rejected changes and ledger consistency |
+| [ ] | [WorkOrder](../architecture/comparisons/03-work-order.md) | [Migration plan](architecture/work-order/README.md) · Extract write orchestration from WorkOrderRepository. Keep transitions in WorkOrderWorkflow, separate request parsing and preserve assignment checks, history and atomic side effects. | [Transition matrix](work-order-matrix.md), unauthorized actions, rollback and concurrent writes |
+| [ ] | [Booking](../architecture/comparisons/02-booking.md) | [Migration plan](architecture/booking/README.md) · Replace Booking's public array with typed state and transition methods. Move BookingAction and BookingStatus. Bind BookingRepositoryInterface and AvailabilityCheckerInterface to the existing adapter where appropriate. | Create, cancel, reschedule, invalid transitions and simultaneous overlapping requests |
+| [ ] | [Workshop](../architecture/comparisons/01-customer-vehicle.md) | [Migration plan](architecture/workshop/README.md) · Separate ProfileInput decoding, customer and vehicle rules, profile writes and lookups. Publish mechanic availability or profile lookups needed by other modules. | Validation, ownership, uniqueness and profile lookup contracts |
+| [ ] | [Pricing](../architecture/comparisons/04-pricing-invoice.md) | [Migration plan](architecture/pricing/README.md) · Group PricingContext, PricingEngine, discounts and strategies. Keep strategy selection explicit and calculation independent of HTTP and SQL. | Same strategy contract, precedence, rounding and identical totals |
+| [ ] | [Invoice](../architecture/comparisons/04-pricing-invoice.md) | [Migration plan](architecture/invoice/README.md) · Extract generation and voiding from InvoiceRepository. Consume Pricing through its public API. Keep InvoiceStatus, LineKind and lifecycle rules together. | Persisted totals, duplicate generation, voiding and rollback |
+| [ ] | [Identity](../architecture/comparisons/07-security.md) | [Migration plan](architecture/identity/README.md) · Split Accounts into staff and session operations and persistence. Move StaffRole and authentication adapters. Review WorkshopPolicy and WorkshopVoter rule by rule with resource owners. | [Role matrix](../requirements/07-security.md), assigned-only visibility, revocation and admin creation |
+| [ ] | [Notification](../architecture/comparisons/06-notification.md) | [Migration plan](architecture/notification/README.md) · Separate NotificationCommand, worker orchestration and delivery adapters. Assign EventType and AuditAction to their contract owners. Preserve transactional outbox writes. | Duplicate delivery, retry, restart and failed transaction behavior |
+| [ ] | [Shared and bootstrap](../architecture/comparisons/00-foundation.md) | [Migration plan](architecture/shared/README.md) · Review Money, Pagination, ApiError, SqlState, HealthController and HealthStatus. Share only identical semantics at the appropriate layer. Keep kernel, providers and route registration framework-specific. | Health probes, errors, pagination, container resolution and absence of feature dependencies in Shared |
 
 ## 5. Verification and completion
 

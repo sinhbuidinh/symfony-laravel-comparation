@@ -111,7 +111,7 @@ inventory_stock:
   methods: [POST]
   controller: !php/enum App\ApiAction::ChangeStock->value
   requirements:
-    operation: !php/const App\StockOperation::PATTERN
+    operation: !php/const App\Inventory\Domain\Enum\StockOperation::PATTERN
 auth_login:
   path: /api/auth/login
   methods: [POST]

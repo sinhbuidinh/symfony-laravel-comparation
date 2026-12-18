@@ -2,6 +2,10 @@
 
 namespace App;
 
+use App\Inventory\Presentation\Http\InventoryCsvController;
+use App\Inventory\Presentation\Http\SparePartController;
+use App\Inventory\Presentation\Http\StockController;
+
 enum ApiAction: string
 {
     case Login = AuthController::class.'@login';
@@ -36,9 +40,9 @@ enum ApiAction: string
     case ImportProgress = InventoryCsvController::class.'@progress';
     case ResumeImport = InventoryCsvController::class.'@resume';
     case ExportInventory = InventoryCsvController::class.'@export';
-    case CreatePart = InventoryController::class.'@create';
-    case UpdatePart = InventoryController::class.'@update';
-    case StockBalance = InventoryController::class.'@balance';
-    case StockLedger = InventoryController::class.'@ledger';
-    case ChangeStock = InventoryController::class.'@stock';
+    case CreatePart = SparePartController::class.'@create';
+    case UpdatePart = SparePartController::class.'@update';
+    case StockBalance = StockController::class.'@balance';
+    case StockLedger = StockController::class.'@ledger';
+    case ChangeStock = StockController::class.'@stock';
 }

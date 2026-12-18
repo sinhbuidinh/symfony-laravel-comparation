@@ -1,17 +1,13 @@
 <?php
 
-use App\InventoryCsv;
+use App\Inventory\Application\Import\GetImportProgress;
+use App\Inventory\Application\Import\ProcessInventoryChunk;
 
-require 'vendor/autoload.php';
-
-if (is_file('bootstrap/app.php')) {
-    $app = require 'bootstrap/app.php';
-    $app->make(Illuminate\Contracts\Console\Kernel::class)->bootstrap();
-}
+$container = require __DIR__.'/inventory-container.php';
 
 $id = filter_var($argv[1] ?? null, FILTER_VALIDATE_INT);
-$csv = new InventoryCsv;
-$batch = $id ? $csv->progress($id) : null;
+$csv = $container->get(ProcessInventoryChunk::class);
+$batch = $id ? $container->get(GetImportProgress::class)->progress($id) : null;
 if (!$batch) {
     fwrite(STDERR, "Supply an existing import batch ID.\n");
     exit(1);
@@ -26,6 +22,6 @@ echo json_encode($batch + [
     'seconds' => $seconds,
     'rows_per_second' => ($batch['processed_rows'] - $before) / max($seconds, 1e-9),
     'peak_bytes' => memory_get_peak_usage(true),
-    'queries' => $csv->queries,
+    'queries' => $csv->queries(),
     'retries' => $csv->retries,
 ], JSON_THROW_ON_ERROR).PHP_EOL;

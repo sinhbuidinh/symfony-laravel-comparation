@@ -10,7 +10,7 @@ Target design for both apps. Preserve [security rules](../requirements/07-securi
 | Work order HTTP requests | List visible orders | WorkOrder limits mechanic access to assigned orders | Scoped work order query | 07-02 |
 | CSV upload | UploadInventory | Inventory owns batch state | CsvReader and batch staging in an upload transaction | 08-01 |
 | Import CLI and HTTP resume | ProcessInventoryChunk | Inventory owns SKU normalization, duplicates and row outcomes | ImportBatchRepository with PostgreSQL locking and bulk writes | 08-02, 08-03 |
-| Progress endpoint | GetImportProgress | Inventory owns batch counts | Read-only batch projection | 08-03 |
+| Progress endpoint | GetImportProgress | Inventory owns batch counts | Batch projection with recovery of abandoned worker state | 08-03 |
 | CSV download | ExportInventory | Inventory defines report fields | Streaming query and CsvWriter | 08-04 |
 
 Keep HTTP authentication and authorization in Symfony security adapters and voters or Laravel middleware and policies. Allow admin and manager CSV access. Keep CLI invocation separate from HTTP authentication. Wire the same Inventory use cases through Symfony services and Laravel providers.
