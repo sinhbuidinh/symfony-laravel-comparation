@@ -1,4 +1,8 @@
 services:
+  App\InventoryRepository: ~
+  App\InventoryController:
+    autowire: true
+    tags: [controller.service_arguments]
   App\WorkOrderRepository: ~
   App\WorkOrderController:
     autowire: true

@@ -326,6 +326,228 @@ paths:
           schema: { type: string }
       responses:
         "200": { description: Import status and counters }
+  /api/spare-parts:
+    post:
+      summary: Create a spare part
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [sku, name, unit]
+              properties:
+                sku: { type: string, minLength: 1 }
+                name: { type: string, minLength: 1 }
+                unit: { type: string, minLength: 1 }
+                active: { type: boolean }
+      responses:
+        "201":
+          description: Created part with zero stock
+        "409":
+          description: Duplicate SKU, conflicting key or insufficient stock
+        "422":
+          description: Invalid input or work order reference
+  /api/spare-parts/{id}:
+    patch:
+      summary: Update catalogue fields
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                sku: { type: string, minLength: 1 }
+                name: { type: string, minLength: 1 }
+                unit: { type: string, minLength: 1 }
+                active: { type: boolean }
+      responses:
+        "200":
+          description: Updated part
+        "404":
+          description: Part or reservation not found
+        "409":
+          description: Duplicate SKU, conflicting key or insufficient stock
+        "422":
+          description: Invalid input or work order reference
+  /api/spare-parts/{id}/balance:
+    get:
+      summary: Read on-hand and reserved units
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Quantity, reserved, available, active and version
+        "404":
+          description: Part or reservation not found
+  /api/spare-parts/{id}/ledger:
+    get:
+      summary: List stock changes in version order
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Array of ledger entries
+        "404":
+          description: Part or reservation not found
+  /api/spare-parts/{id}/receive:
+    post:
+      summary: Receive stock
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [idempotency_key, quantity]
+              properties:
+                idempotency_key: { type: string, minLength: 1 }
+                quantity: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Ledger entry including reservation_id when applicable. Replaying the same key and command returns the original entry.
+        "404":
+          description: Part or reservation not found
+        "409":
+          description: Duplicate SKU, conflicting key or insufficient stock
+        "422":
+          description: Invalid input or work order reference
+  /api/spare-parts/{id}/reserve:
+    post:
+      summary: Reserve available stock for a work order
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [idempotency_key, quantity, work_order_id]
+              properties:
+                idempotency_key: { type: string, minLength: 1 }
+                quantity: { type: integer, minimum: 1 }
+                work_order_id: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Ledger entry including reservation_id when applicable. Replaying the same key and command returns the original entry.
+        "404":
+          description: Part or reservation not found
+        "409":
+          description: Duplicate SKU, conflicting key or insufficient stock
+        "422":
+          description: Invalid input or work order reference
+  /api/spare-parts/{id}/consume:
+    post:
+      summary: Consume reserved units
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [idempotency_key, quantity, reservation_id]
+              properties:
+                idempotency_key: { type: string, minLength: 1 }
+                quantity: { type: integer, minimum: 1 }
+                reservation_id: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Ledger entry including reservation_id when applicable. Replaying the same key and command returns the original entry.
+        "404":
+          description: Part or reservation not found
+        "409":
+          description: Duplicate SKU, conflicting key or insufficient stock
+        "422":
+          description: Invalid input or work order reference
+  /api/spare-parts/{id}/release:
+    post:
+      summary: Release all remaining reserved units
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [idempotency_key, reservation_id]
+              properties:
+                idempotency_key: { type: string, minLength: 1 }
+                reservation_id: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Ledger entry including reservation_id when applicable. Replaying the same key and command returns the original entry.
+        "404":
+          description: Part or reservation not found
+        "409":
+          description: Duplicate SKU, conflicting key or insufficient stock
+        "422":
+          description: Invalid input or work order reference
+  /api/spare-parts/{id}/return:
+    post:
+      summary: Restore previously consumed units to available stock
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [idempotency_key, quantity, reservation_id]
+              properties:
+                idempotency_key: { type: string, minLength: 1 }
+                quantity: { type: integer, minimum: 1 }
+                reservation_id: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Ledger entry including reservation_id when applicable. Replaying the same key and command returns the original entry.
+        "404":
+          description: Part or reservation not found
+        "409":
+          description: Duplicate SKU, conflicting key or insufficient stock
+        "422":
+          description: Invalid input or work order reference
 components:
   schemas:
     CreateCustomerRequest:

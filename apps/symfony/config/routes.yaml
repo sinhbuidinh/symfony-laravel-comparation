@@ -74,3 +74,25 @@ invoice_void:
   path: /api/invoices/{id}/void
   methods: [POST]
   controller: App\InvoiceController::voidInvoice
+inventory_create:
+  path: /api/spare-parts
+  methods: [POST]
+  controller: App\InventoryController::create
+inventory_update:
+  path: /api/spare-parts/{id}
+  methods: [PATCH]
+  controller: App\InventoryController::update
+inventory_balance:
+  path: /api/spare-parts/{id}/balance
+  methods: [GET]
+  controller: App\InventoryController::balance
+inventory_ledger:
+  path: /api/spare-parts/{id}/ledger
+  methods: [GET]
+  controller: App\InventoryController::ledger
+inventory_stock:
+  path: /api/spare-parts/{id}/{operation}
+  methods: [POST]
+  controller: App\InventoryController::stock
+  requirements:
+    operation: 'receive|reserve|consume|release|return'

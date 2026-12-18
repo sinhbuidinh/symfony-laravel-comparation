@@ -2,6 +2,7 @@
 
 use App\BookingController;
 use App\HealthController;
+use App\InventoryController;
 use App\InvoiceController;
 use App\WorkOrderController;
 use App\WorkshopController;
@@ -10,6 +11,11 @@ use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(using: function () {
+        Route::post('/api/spare-parts', [InventoryController::class, 'create']);
+        Route::patch('/api/spare-parts/{id}', [InventoryController::class, 'update']);
+        Route::get('/api/spare-parts/{id}/balance', [InventoryController::class, 'balance']);
+        Route::get('/api/spare-parts/{id}/ledger', [InventoryController::class, 'ledger']);
+        Route::post('/api/spare-parts/{id}/{operation}', [InventoryController::class, 'stock'])->where('operation', 'receive|reserve|consume|release|return');
         Route::post('/api/work-orders/{id}/invoice', [InvoiceController::class, 'generate']);
         Route::get('/api/invoices/{id}', [InvoiceController::class, 'detail']);
         Route::post('/api/invoices/{id}/void', [InvoiceController::class, 'voidInvoice']);
