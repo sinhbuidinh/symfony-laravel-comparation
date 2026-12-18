@@ -114,7 +114,7 @@ final class WorkOrderRepository
                 $this->activeMechanic($order['mechanic_id']);
                 break;
             case 'COMPLETED':
-                if (! $this->rows('SELECT invoice_ref FROM work_order_paid_invoices WHERE work_order_id = ? FOR SHARE', [$order['id']])) {
+                if (! $this->rows("SELECT invoice_ref FROM work_order_paid_invoices p WHERE work_order_id = ? AND NOT EXISTS (SELECT 1 FROM invoices i WHERE i.work_order_id = p.work_order_id AND i.status = 'VOID') FOR SHARE", [$order['id']])) {
                     throw new DomainException('Invoice payment required.');
                 }
                 break;

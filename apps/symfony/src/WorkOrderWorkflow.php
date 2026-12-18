@@ -49,7 +49,12 @@ final class WorkOrderWorkflow
             if (in_array($name, array_column($result, 'name'), true)) {
                 throw new InvalidArgumentException('Duplicate repair.');
             }
-            $result[] = ['name' => $name, 'amount_cents' => self::number($line->amount_cents ?? null)];
+            $kind = $line->kind ?? 'labor';
+            if (! in_array($kind, ['labor', 'part'], true)) {
+                throw new InvalidArgumentException('Expected labor or part.');
+            }
+            $quantity = self::number($line->quantity ?? 1);
+            $result[] = ['name' => $name, 'amount_cents' => self::number($line->amount_cents ?? null, intdiv(900_000_000_000_000, $quantity)), 'kind' => $kind, 'quantity' => $quantity];
         }
 
         return $result;

@@ -253,6 +253,52 @@ paths:
           schema: { type: string }
       responses:
         "200": { description: Ordered transition history }
+  /api/work-orders/{id}/invoice:
+    post:
+      summary: Issue one invoice for an unpaid work order awaiting payment
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [actor_id]
+              properties:
+                actor_id: { type: integer, minimum: 1 }
+                promotion: { type: string, enum: [SAVE5] }
+      responses:
+        "201": { description: Invoice snapshot with lines }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /api/invoices/{invoiceId}/void:
+    post:
+      summary: Void an unpaid issued invoice
+      parameters:
+        - in: path
+          name: invoiceId
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [actor_id, reason]
+              properties:
+                actor_id: { type: integer, minimum: 1 }
+                reason: { type: string, minLength: 1 }
+      responses:
+        "200": { description: Invoice snapshot with lines }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /api/invoices/{invoiceId}:
     get:
       summary: Get invoice snapshot

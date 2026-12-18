@@ -1,6 +1,7 @@
 <?php
 
 use App\Kernel;
+use App\WorkOrderWorkflow;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -62,7 +63,10 @@ final class WorkOrderTest extends TestCase
             $change('WAITING_FOR_PAYMENT', 409, ['completed_items' => []]);
             $change('WAITING_FOR_PAYMENT', 200, ['completed_items' => ['belt']]);
             $change('COMPLETED', 409, ['paid' => true]);
+            $invoice = $this->api('POST', "$path/invoice", 201, ['actor_id' => $actor]);
+            self::assertSame(5000, $invoice['labor_cents']);
             $db->exec("INSERT INTO work_order_paid_invoices(work_order_id, invoice_ref) VALUES ($id, '$token')");
+            $this->api('POST', 'invoices/'.$invoice['id'].'/void', 409, ['actor_id' => $actor, 'reason' => 'Already paid']);
             $change('COMPLETED');
             $change('CANCELLED', 409, ['reason' => 'late']);
             self::assertSame($order, $this->api('GET', $path, 200));
@@ -73,6 +77,7 @@ final class WorkOrderTest extends TestCase
         } finally {
             $ids = "SELECT id FROM work_orders WHERE vehicle_id IN (SELECT id FROM vehicles WHERE customer_id=$customer)";
             $db->exec("DELETE FROM outbox_messages WHERE payload->>'work_order_id' IN (SELECT id::text FROM ($ids) AS orders);
+                DELETE FROM invoices WHERE work_order_id IN ($ids);
                 DELETE FROM work_order_paid_invoices WHERE work_order_id IN ($ids);
                 DELETE FROM work_order_history WHERE work_order_id IN ($ids);
                 DELETE FROM work_orders WHERE id IN ($ids);
@@ -100,7 +105,7 @@ final class WorkOrderTest extends TestCase
                 $estimate = [(object) ['name' => 'belt', 'amount_cents' => 100]];
                 $input = (object) ['status' => $to, 'reason' => 'reason', 'estimate' => $estimate, 'findings' => 'wear', 'completed_items' => ['belt']];
                 try {
-                    $result = App\WorkOrderWorkflow::advance(['status' => $from, 'estimate' => $estimate, 'findings' => 'wear'], $input);
+                    $result = WorkOrderWorkflow::advance(['status' => $from, 'estimate' => $estimate, 'findings' => 'wear'], $input);
                     self::assertContains($to, $targets, "$from -> $to");
                     self::assertSame($to, $result['status']);
                 } catch (DomainException) {

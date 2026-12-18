@@ -5,8 +5,8 @@ namespace App;
 use DomainException;
 use InvalidArgumentException;
 use PDOException;
-use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
 use UnexpectedValueException;
 
 final class WorkOrderController

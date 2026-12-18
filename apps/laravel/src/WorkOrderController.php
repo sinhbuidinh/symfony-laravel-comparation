@@ -3,9 +3,9 @@
 namespace App;
 
 use DomainException;
+use Illuminate\Http\Request;
 use InvalidArgumentException;
 use PDOException;
-use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use UnexpectedValueException;
 

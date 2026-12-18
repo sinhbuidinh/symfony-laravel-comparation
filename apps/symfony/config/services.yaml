@@ -13,3 +13,7 @@ services:
     tags: [controller.service_arguments]
   App\HealthController:
     tags: [controller.service_arguments]
+  App\InvoiceRepository: ~
+  App\InvoiceController:
+    autowire: true
+    tags: [controller.service_arguments]

@@ -62,3 +62,15 @@ vehicle:
   path: /api/vehicles/{id}
   methods: [GET, PATCH]
   controller: App\WorkshopController::vehicle
+invoice_generate:
+  path: /api/work-orders/{id}/invoice
+  methods: [POST]
+  controller: App\InvoiceController::generate
+invoice_detail:
+  path: /api/invoices/{id}
+  methods: [GET]
+  controller: App\InvoiceController::detail
+invoice_void:
+  path: /api/invoices/{id}/void
+  methods: [POST]
+  controller: App\InvoiceController::voidInvoice

@@ -2,6 +2,7 @@
 
 use App\BookingController;
 use App\HealthController;
+use App\InvoiceController;
 use App\WorkOrderController;
 use App\WorkshopController;
 use Illuminate\Foundation\Application;
@@ -9,6 +10,9 @@ use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(using: function () {
+        Route::post('/api/work-orders/{id}/invoice', [InvoiceController::class, 'generate']);
+        Route::get('/api/invoices/{id}', [InvoiceController::class, 'detail']);
+        Route::post('/api/invoices/{id}/void', [InvoiceController::class, 'voidInvoice']);
         Route::match(['GET', 'POST'], '/api/work-orders', [WorkOrderController::class, 'orders']);
         Route::match(['GET'], '/api/work-orders/{id}', [WorkOrderController::class, 'detail']);
         Route::match(['GET'], '/api/work-orders/{id}/history', [WorkOrderController::class, 'history']);
