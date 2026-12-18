@@ -32,6 +32,10 @@ enum ApiAction: string
     case ViewInvoice = InvoiceController::class.'::detail';
     case VoidInvoice = InvoiceController::class.'::voidInvoice';
 
+    case UploadImport = InventoryCsvController::class.'::upload';
+    case ImportProgress = InventoryCsvController::class.'::progress';
+    case ResumeImport = InventoryCsvController::class.'::resume';
+    case ExportInventory = InventoryCsvController::class.'::export';
     case CreatePart = InventoryController::class.'::create';
     case UpdatePart = InventoryController::class.'::update';
     case StockBalance = InventoryController::class.'::balance';

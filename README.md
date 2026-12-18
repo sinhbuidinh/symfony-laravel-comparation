@@ -216,7 +216,7 @@ symfony-vs-laravel/
 - Inventory
 - Notification & Transactional Outbox
 - Authentication & Authorization
-- Batch Import & Export
+- [Batch Import & Export](docs/api/inventory-csv.md)
 - 8 customization experiments
 
 ## Technology baseline

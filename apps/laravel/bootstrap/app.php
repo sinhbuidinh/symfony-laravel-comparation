@@ -16,6 +16,10 @@ return Application::configure(basePath: dirname(__DIR__))
             Route::post('/api/auth/register', ApiAction::Register->value);
             Route::get('/api/auth/me', ApiAction::CurrentUser->value);
             Route::post('/api/auth/logout', ApiAction::Logout->value);
+            Route::post('/api/import-batches', ApiAction::UploadImport->value);
+            Route::get('/api/import-batches/{batchId}', ApiAction::ImportProgress->value);
+            Route::post('/api/import-batches/{batchId}/resume', ApiAction::ResumeImport->value);
+            Route::get('/api/inventory.csv', ApiAction::ExportInventory->value);
             Route::post('/api/spare-parts', ApiAction::CreatePart->value);
             Route::patch('/api/spare-parts/{id}', ApiAction::UpdatePart->value);
             Route::get('/api/spare-parts/{id}/balance', ApiAction::StockBalance->value);

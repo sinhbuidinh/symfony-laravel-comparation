@@ -1,4 +1,8 @@
 services:
+  App\InventoryCsv: ~
+  App\InventoryCsvController:
+    autowire: true
+    tags: [controller.service_arguments]
   App\InventoryRepository: ~
   App\InventoryController:
     autowire: true

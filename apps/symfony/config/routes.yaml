@@ -74,6 +74,22 @@ invoice_void:
   path: /api/invoices/{id}/void
   methods: [POST]
   controller: !php/enum App\ApiAction::VoidInvoice->value
+UploadImport:
+  path: /api/import-batches
+  methods: [POST]
+  controller: !php/enum App\ApiAction::UploadImport->value
+ImportProgress:
+  path: /api/import-batches/{batchId}
+  methods: [GET]
+  controller: !php/enum App\ApiAction::ImportProgress->value
+ResumeImport:
+  path: /api/import-batches/{batchId}/resume
+  methods: [POST]
+  controller: !php/enum App\ApiAction::ResumeImport->value
+ExportInventory:
+  path: /api/inventory.csv
+  methods: [GET]
+  controller: !php/enum App\ApiAction::ExportInventory->value
 inventory_create:
   path: /api/spare-parts
   methods: [POST]

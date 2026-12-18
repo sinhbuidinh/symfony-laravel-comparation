@@ -8,4 +8,4 @@ else
     php bin/console cache:clear
     php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
 fi
-exec php -S 0.0.0.0:8000 public/index.php
+exec php -d upload_max_filesize=64M -d post_max_size=66M -S 0.0.0.0:8000 public/index.php

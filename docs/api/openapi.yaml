@@ -313,12 +313,23 @@ paths:
   /api/import-batches:
     post:
       summary: Upload spare-parts CSV import
+      description: Admin or manager. Stage UTF-8 CSV with header sku,name,unit or sku,name,unit,active. Run the worker or call resume until completed.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
       responses:
         "202": { description: Import accepted }
         "422": { $ref: "#/components/responses/ValidationError" }
   /api/import-batches/{batchId}:
     get:
       summary: Get import progress
+      description: Status is pending, processing, interrupted or completed. A progress check detects a lost worker session. last_processed_row is the last committed data row including failures, or zero before processing.
       parameters:
         - in: path
           name: batchId
@@ -326,6 +337,27 @@ paths:
           schema: { type: string }
       responses:
         "200": { description: Import status and counters }
+        "404": { description: Unknown batch }
+  /api/import-batches/{batchId}/resume:
+    post:
+      summary: Resume after last_processed_row and process up to 500 pending rows
+      parameters:
+        - in: path
+          name: batchId
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Batch status, last_processed_row, total_rows, processed_rows, success_rows and failed_rows }
+        "404": { description: Unknown batch }
+  /api/inventory.csv:
+    get:
+      summary: Stream the inventory report for admins and managers
+      responses:
+        "200":
+          description: CSV with sku, name, unit, active, quantity, reserved and available
+          content:
+            text/csv:
+              schema: { type: string }
   /api/spare-parts:
     post:
       summary: Create a spare part
