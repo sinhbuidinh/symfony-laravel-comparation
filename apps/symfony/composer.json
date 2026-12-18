@@ -31,7 +31,7 @@
     "scripts": {
         "test": "phpunit tests",
         "coverage": "sh /scripts/coverage.sh",
-        "analyse": "phpstan analyse --level=5 src tests",
+        "analyse": "phpstan analyse --memory-limit=512M --level=5 src tests",
         "format": "pint src tests public config"
     }
 }
