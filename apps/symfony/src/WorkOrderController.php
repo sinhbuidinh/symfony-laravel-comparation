@@ -15,11 +15,11 @@ final class WorkOrderController
 
     public function orders(Request $request): JsonResponse
     {
-        if ($request->isMethod('POST')) {
+        if ($request->isMethod(Request::METHOD_POST)) {
             return $this->write($request);
         }
 
-        return $this->respond(fn () => $this->repository->search($request->query->all()));
+        return $this->respond(fn () => $this->repository->search($request->query->all(), $request->attributes->get(Staff::REQUEST_ATTRIBUTE)['mechanic_id']));
     }
 
     public function detail(string $id): JsonResponse
@@ -49,9 +49,9 @@ final class WorkOrderController
             if (! is_object($input)) {
                 throw new InvalidArgumentException('Expected a JSON object.');
             }
-            preg_match('/^Bearer (\S+)$/iD', $request->headers->get('Authorization', ''), $matches);
+            $actor = $request->attributes->get(Staff::REQUEST_ATTRIBUTE)['id'];
 
-            return $this->repository->write($id === null ? null : WorkOrderWorkflow::number($id), $input, $matches[1] ?? null, $assign);
+            return $this->repository->write($id === null ? null : WorkOrderWorkflow::number($id), $input, $actor, $assign);
         }, $id === null ? JsonResponse::HTTP_CREATED : JsonResponse::HTTP_OK);
     }
 

@@ -1,0 +1,19 @@
+security:
+  providers:
+    staff:
+      id: App\StaffProvider
+  firewalls:
+    health:
+      pattern: ^/health/(live|ready)$
+      security: false
+    api:
+      stateless: true
+      provider: staff
+      entry_point: App\StaffProvider
+      access_denied_handler: App\StaffProvider
+      access_token:
+        token_handler: App\StaffProvider
+        failure_handler: App\StaffProvider
+  access_control:
+    - { path: ^/api/auth/login$, roles: PUBLIC_ACCESS }
+    - { path: ^/, roles: !php/const App\WorkshopVoter::ACCESS }

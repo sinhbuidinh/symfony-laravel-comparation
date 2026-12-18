@@ -1,25 +1,93 @@
 <?php
 
+use App\AuditAction;
 use App\Booking;
+use App\BookingAction;
 use App\BookingRepository;
+use App\BookingStatus;
+use App\SqlState;
+use App\StaffRole;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 
+require_once __DIR__.'/StaffFixture.php';
 #[RunTestsInSeparateProcesses]
 final class WorkshopTest extends TestCase
 {
-    private function api(string $method, string $path, int $status, array $body = []): array
+    use StaffFixture;
+
+    private function api(string $method, string $path, int $status, array $body = [], string $token = ''): array
     {
         $app = require dirname(__DIR__).'/bootstrap/app.php';
         $kernel = $app->make(Kernel::class);
-        $request = Request::create('/api/'.$path, $method, [], [], [], ['CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], json_encode($body));
+        $token = $token === 'anonymous' ? '' : ($token ?: $this->session());
+        $request = Request::create('/api/'.$path, $method, [], [], [], ['HTTP_AUTHORIZATION' => $token ? 'Bearer '.$token : '', 'CONTENT_TYPE' => 'application/json', 'HTTP_ACCEPT' => 'application/json'], json_encode($body));
+        if ($token === '') {
+            $request->headers->remove('Authorization');
+        }
         $response = $kernel->handle($request);
         $kernel->terminate($request, $response);
         self::assertSame($status, $response->getStatusCode(), $method.' '.$path.' '.$response->getContent());
 
         return json_decode($response->getContent(), true, flags: JSON_THROW_ON_ERROR);
+    }
+
+    public function test_mechanic_registration_and_session_restrictions(): void
+    {
+        $db = new PDO('pgsql:host='.getenv('DB_HOST').';dbname='.getenv('DB_DATABASE'), getenv('DB_USERNAME'), getenv('DB_PASSWORD'));
+        $name = bin2hex(random_bytes(8));
+        $id = $db->query("INSERT INTO mechanics(name, active) VALUES ('$name', false) RETURNING id")->fetchColumn();
+        $data = ['email' => $name.'@example.org', 'role' => StaffRole::Mechanic->value, 'password' => bin2hex(random_bytes(16)), 'mechanic_id' => $id];
+        try {
+            $this->api(Request::METHOD_POST, 'auth/register', 422, $data);
+            $db->exec("UPDATE mechanics SET active=true WHERE id=$id");
+            $profile = $this->api(Request::METHOD_POST, 'auth/register', 201, $data);
+            $this->sessions['created'] = ['', $profile['id']];
+            $this->api(Request::METHOD_POST, 'auth/register', 422, ['email' => 'other'.$data['email']] + $data);
+            $first = $this->api(Request::METHOD_POST, 'auth/login', 200, $data, 'anonymous')['token'];
+            $second = $this->api(Request::METHOD_POST, 'auth/login', 200, $data, 'anonymous')['token'];
+            $this->api(Request::METHOD_POST, 'auth/logout', 200, [], $first);
+            $this->api(Request::METHOD_GET, 'auth/me', 401, [], $first);
+            self::assertSame($profile, $this->api(Request::METHOD_GET, 'auth/me', 200, [], $second));
+            $this->api(Request::METHOD_GET, 'work-orders/invalid', 403, [], $second);
+            $this->api(Request::METHOD_POST, 'work-orders', 403, [], $second);
+            $db->exec("UPDATE mechanics SET active=false WHERE id=$id");
+            $this->api(Request::METHOD_GET, 'auth/me', 401, [], $second);
+            $this->api(Request::METHOD_POST, 'auth/login', 401, $data, 'anonymous');
+        } finally {
+            $db->exec("DELETE FROM staff_users WHERE mechanic_id=$id; DELETE FROM mechanics WHERE id=$id");
+        }
+    }
+
+    public function test_security(): void
+    {
+        $this->api(Request::METHOD_GET, 'customers', 401, [], 'anonymous');
+        $this->api(Request::METHOD_GET, 'work-orders', 401, [], 'invalid');
+        $this->api(Request::METHOD_POST, 'auth/login', 401, [], 'anonymous');
+        $this->api(Request::METHOD_POST, 'bookings', 422);
+        $this->api(Request::METHOD_GET, 'bookings/invalid', 422);
+        $data = ['email' => bin2hex(random_bytes(8)).'@example.org', 'role' => StaffRole::Receptionist->value, 'password' => bin2hex(random_bytes(16))];
+        $this->api(Request::METHOD_POST, 'auth/register', 403, $data, $this->session(StaffRole::Manager));
+        $this->api(Request::METHOD_POST, 'auth/register', 422, ['role' => 'UNKNOWN'] + $data);
+        $user = $this->api(Request::METHOD_POST, 'auth/register', 201, $data);
+        $this->sessions['created'] = ['', $user['id']];
+        $this->api(Request::METHOD_POST, 'auth/register', 422, $data);
+        self::assertSame(['id', 'email', 'role', 'mechanic_id'], array_keys($user));
+        $this->api(Request::METHOD_POST, 'auth/login', 401, ['password' => 'incorrect'] + $data, 'anonymous');
+        $token = $this->api(Request::METHOD_POST, 'auth/login', 200, $data, 'anonymous')['token'];
+        self::assertSame($user, $this->api(Request::METHOD_GET, 'auth/me', 200, [], $token));
+        $this->api(Request::METHOD_POST, 'auth/register', 403, $data, $token);
+        $this->api(Request::METHOD_GET, 'work-orders', 200, [], $token);
+        $this->api(Request::METHOD_POST, 'auth/logout', 200, [], $token);
+        $this->api(Request::METHOD_GET, 'auth/me', 401, [], $token);
+        $db = new PDO('pgsql:host='.getenv('DB_HOST').';dbname='.getenv('DB_DATABASE'), getenv('DB_USERNAME'), getenv('DB_PASSWORD'));
+        $audit = $db->prepare('SELECT count(*) FROM security_audit WHERE actor_id=? AND action=?');
+        $audit->execute([$user['id'], AuditAction::Logout->value]);
+        self::assertSame(1, $audit->fetchColumn());
+        $db->exec('UPDATE staff_sessions SET expires_at=now() WHERE user_id='.$this->sessions[StaffRole::Admin->value][1]);
+        $this->api(Request::METHOD_GET, 'auth/me', 401);
     }
 
     public function test_booking_lifecycle(): void
@@ -29,53 +97,53 @@ final class WorkshopTest extends TestCase
         $token = bin2hex(random_bytes(6));
         $service = $db->query("INSERT INTO services(code,name) VALUES ('$token','Inspection') RETURNING id")->fetchColumn();
         $mechanic = $db->query("INSERT INTO mechanics(name) VALUES ('$token') RETURNING id")->fetchColumn();
-        $customer = $this->api('POST', 'customers', 201, ['name' => 'Alice', 'phone' => '12345', 'email' => $token.'@example.org'])['id'];
+        $customer = $this->api(Request::METHOD_POST, 'customers', 201, ['name' => 'Alice', 'phone' => '12345', 'email' => $token.'@example.org'])['id'];
         try {
-            $vehicle = $this->api('POST', "customers/$customer/vehicles", 201, ['plate_number' => $token, 'make' => 'Honda', 'model' => 'City', 'year' => 2020])['id'];
+            $vehicle = $this->api(Request::METHOD_POST, "customers/$customer/vehicles", 201, ['plate_number' => $token, 'make' => 'Honda', 'model' => 'City', 'year' => 2020])['id'];
             $base = ['customer_id' => $customer, 'vehicle_id' => $vehicle, 'service_id' => $service, 'mechanic_id' => $mechanic];
             $slot = ['starts_at' => '2030-01-01T09:00:00Z', 'ends_at' => '2030-01-01T10:00:00Z'];
             $next = ['starts_at' => $slot['ends_at'], 'ends_at' => '2030-01-01T11:00:00Z'];
             $url = "mechanics/$mechanic/availability?".http_build_query($slot);
-            self::assertTrue($this->api('GET', $url, 200)['available']);
-            $this->api('POST', 'bookings', 422, ['customer_id' => $customer + 1] + $base + $slot);
-            $this->api('POST', 'bookings', 422, ['ends_at' => $slot['starts_at']] + $base + $slot);
-            $this->api('POST', 'bookings', 422, ['starts_at' => 'tomorrow'] + $base + $slot);
-            $this->api('POST', 'bookings', 422, ['mechanic_id' => $mechanic + 10000] + $base + $slot);
-            $first = $this->api('POST', 'bookings', 201, $base + $slot);
+            self::assertTrue($this->api(Request::METHOD_GET, $url, 200)['available']);
+            $this->api(Request::METHOD_POST, 'bookings', 422, ['customer_id' => $customer + 1] + $base + $slot);
+            $this->api(Request::METHOD_POST, 'bookings', 422, ['ends_at' => $slot['starts_at']] + $base + $slot);
+            $this->api(Request::METHOD_POST, 'bookings', 422, ['starts_at' => 'tomorrow'] + $base + $slot);
+            $this->api(Request::METHOD_POST, 'bookings', 422, ['mechanic_id' => $mechanic + 10000] + $base + $slot);
+            $first = $this->api(Request::METHOD_POST, 'bookings', 201, $base + $slot);
             $id = $first['id'];
-            self::assertSame($first, $this->api('GET', "bookings/$id", 200));
-            self::assertFalse($this->api('GET', $url, 200)['available']);
-            $this->api('POST', 'bookings', 409, $base + $slot);
-            $second = $this->api('POST', 'bookings', 201, $base + $next)['id'];
-            $this->api('POST', "bookings/$id/reschedule", 409, $next);
-            $this->api('POST', "bookings/$second/cancel", 422, ['reason' => ' ']);
-            $this->api('POST', "bookings/$second/cancel", 200, ['reason' => 'Unavailable']);
-            $this->api('POST', "bookings/$second/reschedule", 409, $slot);
-            $this->api('POST', "bookings/$id/reschedule", 200, $next);
-            self::assertTrue($this->api('GET', $url, 200)['available']);
-            $result = $this->api('GET', "bookings?date=2030-01-01&status=active&customer_id=$customer&mechanic_id=$mechanic&per_page=1", 200);
+            self::assertSame($first, $this->api(Request::METHOD_GET, "bookings/$id", 200));
+            self::assertFalse($this->api(Request::METHOD_GET, $url, 200)['available']);
+            $this->api(Request::METHOD_POST, 'bookings', 409, $base + $slot);
+            $second = $this->api(Request::METHOD_POST, 'bookings', 201, $base + $next)['id'];
+            $this->api(Request::METHOD_POST, "bookings/$id/".BookingAction::Reschedule->value, 409, $next);
+            $this->api(Request::METHOD_POST, "bookings/$second/".BookingAction::Cancel->value, 422, ['reason' => ' ']);
+            $this->api(Request::METHOD_POST, "bookings/$second/".BookingAction::Cancel->value, 200, ['reason' => 'Unavailable']);
+            $this->api(Request::METHOD_POST, "bookings/$second/".BookingAction::Reschedule->value, 409, $slot);
+            $this->api(Request::METHOD_POST, "bookings/$id/".BookingAction::Reschedule->value, 200, $next);
+            self::assertTrue($this->api(Request::METHOD_GET, $url, 200)['available']);
+            $result = $this->api(Request::METHOD_GET, 'bookings?date=2030-01-01&status='.BookingStatus::Active->value."&customer_id=$customer&mechanic_id=$mechanic&per_page=1", 200);
             self::assertSame(1, $result['meta']['total']);
             self::assertSame($id, $result['data'][0]['id']);
-            $this->api('GET', 'bookings?date=2030-02-30', 422);
-            $this->api('GET', 'bookings/'.PHP_INT_MAX, 404);
+            $this->api(Request::METHOD_GET, 'bookings?date=2030-02-30', 422);
+            $this->api(Request::METHOD_GET, 'bookings/'.PHP_INT_MAX, 404);
             self::assertSame(2, $db->query("SELECT count(*) FROM booking_histories WHERE booking_id=$id")->fetchColumn());
             self::assertSame(3, $db->query("SELECT count(*) FROM outbox_messages WHERE payload->>'service_id'='$service'")->fetchColumn());
 
             $repo = new BookingRepository;
             try {
                 $repo->transaction(function () use ($repo, $base, $slot) {
-                    $repo->save(new Booking($base + $slot + ['status' => 'active']));
+                    $repo->save(new Booking($base + $slot + ['status' => BookingStatus::Active->value]));
                     throw new RuntimeException('history failure');
                 });
                 self::fail();
             } catch (RuntimeException $e) {
                 self::assertSame('history failure', $e->getMessage());
             }
-            self::assertTrue($this->api('GET', $url, 200)['available']);
+            self::assertTrue($this->api(Request::METHOD_GET, $url, 200)['available']);
             $this->assertConcurrentWritesBlocked($db, $dsn, $id, $second);
-            $unassigned = $this->api('POST', 'bookings', 201, ['mechanic_id' => null] + $base + $next);
+            $unassigned = $this->api(Request::METHOD_POST, 'bookings', 201, ['mechanic_id' => null] + $base + $next);
             self::assertNull($unassigned['mechanic_id']);
-            $this->api('POST', "bookings/$id/reschedule", 200, array_intersect_key($unassigned, $slot));
+            $this->api(Request::METHOD_POST, "bookings/$id/".BookingAction::Reschedule->value, 200, array_intersect_key($unassigned, $slot));
         } finally {
             if ($db->inTransaction()) {
                 $db->rollBack();
@@ -94,14 +162,16 @@ final class WorkshopTest extends TestCase
     {
         $other = new PDO($dsn, getenv('DB_USERNAME'), getenv('DB_PASSWORD'));
         $other->exec("SET lock_timeout='150ms'");
+        $active = BookingStatus::Active->value;
+        $cancelled = BookingStatus::Cancelled->value;
         $insert = "INSERT INTO bookings(customer_id,vehicle_id,service_id,mechanic_id,starts_at,ends_at,status)
-            SELECT customer_id,vehicle_id,service_id,mechanic_id,'2030-01-01 12:00Z','2030-01-01 13:00Z','active' FROM bookings WHERE id=$id";
+            SELECT customer_id,vehicle_id,service_id,mechanic_id,'2030-01-01 12:00Z','2030-01-01 13:00Z','$active' FROM bookings WHERE id=$id";
         $move = "UPDATE bookings SET starts_at='2030-01-01 12:00Z',ends_at='2030-01-01 13:00Z' WHERE id=";
-        $db->exec("UPDATE bookings SET status='active',starts_at='2030-01-01 14:00Z',ends_at='2030-01-01 15:00Z' WHERE id=$second");
+        $db->exec("UPDATE bookings SET status='$active',starts_at='2030-01-01 14:00Z',ends_at='2030-01-01 15:00Z' WHERE id=$second");
         $races = [
             [$insert, $insert],
             [$move.$id, $move.$second],
-            ["UPDATE bookings SET status='cancelled' WHERE id=$id", "SELECT * FROM bookings WHERE id=$id FOR UPDATE"],
+            ["UPDATE bookings SET status='$cancelled' WHERE id=$id", "SELECT * FROM bookings WHERE id=$id FOR UPDATE"],
         ];
         foreach ($races as [$first, $competing]) {
             $db->beginTransaction();
@@ -110,7 +180,7 @@ final class WorkshopTest extends TestCase
                 $other->exec($competing);
                 self::fail('Concurrent write should wait for the first transaction');
             } catch (PDOException $e) {
-                self::assertSame('55P03', $e->getCode());
+                self::assertSame(SqlState::LockNotAvailable->value, $e->getCode());
             } finally {
                 $db->rollBack();
             }
@@ -126,42 +196,42 @@ final class WorkshopTest extends TestCase
         $customer = ['name' => 'Alice', 'email' => ' '.strtoupper($email).' ', 'phone' => '12345'];
         $vehicle = ['plate_number' => 'ab- '.$token.'.1', 'make' => 'Honda', 'model' => 'City', 'year' => 2020];
         try {
-            $this->api('POST', 'customers', 422, ['name' => 'Test']);
-            $this->api('POST', 'customers', 422, ['email' => 'bad'] + $customer);
-            $first = $this->api('POST', 'customers', 201, $customer);
+            $this->api(Request::METHOD_POST, 'customers', 422, ['name' => 'Test']);
+            $this->api(Request::METHOD_POST, 'customers', 422, ['email' => 'bad'] + $customer);
+            $first = $this->api(Request::METHOD_POST, 'customers', 201, $customer);
             self::assertSame($email, $first['email']);
             self::assertArrayNotHasKey('created_at', $first);
             $path = 'customers/'.$first['id'];
-            self::assertSame($first, $this->api('GET', $path, 200));
-            $this->api('POST', 'customers', 409, ['email' => $email] + $customer);
-            $second = $this->api('POST', 'customers', 201, ['email' => $other] + $customer);
-            $this->api('PATCH', $path, 409, ['email' => $other]);
-            self::assertSame(array_replace($first, ['name' => 'Alice '.$token]), $this->api('PATCH', $path, 200, ['name' => 'Alice '.$token]));
-            self::assertSame($second, $this->api('GET', "customers?q=$token&page=2&per_page=1", 200)['data'][0]);
-            self::assertSame([$first['id']], array_column($this->api('GET', "customers?q=alice%20$token", 200)['data'], 'id'));
-            $this->api('GET', 'customers?page=0', 422);
-            $this->api('GET', 'customers/0', 404);
-            $this->api('GET', 'vehicles/9223372036854775807', 404);
-            $this->api('POST', 'customers/9223372036854775807/vehicles', 404, $vehicle);
+            self::assertSame($first, $this->api(Request::METHOD_GET, $path, 200));
+            $this->api(Request::METHOD_POST, 'customers', 409, ['email' => $email] + $customer);
+            $second = $this->api(Request::METHOD_POST, 'customers', 201, ['email' => $other] + $customer);
+            $this->api(Request::METHOD_PATCH, $path, 409, ['email' => $other]);
+            self::assertSame(array_replace($first, ['name' => 'Alice '.$token]), $this->api(Request::METHOD_PATCH, $path, 200, ['name' => 'Alice '.$token]));
+            self::assertSame($second, $this->api(Request::METHOD_GET, "customers?q=$token&page=2&per_page=1", 200)['data'][0]);
+            self::assertSame([$first['id']], array_column($this->api(Request::METHOD_GET, "customers?q=alice%20$token", 200)['data'], 'id'));
+            $this->api(Request::METHOD_GET, 'customers?page=0', 422);
+            $this->api(Request::METHOD_GET, 'customers/0', 404);
+            $this->api(Request::METHOD_GET, 'vehicles/9223372036854775807', 404);
+            $this->api(Request::METHOD_POST, 'customers/9223372036854775807/vehicles', 404, $vehicle);
             $list = $path.'/vehicles';
-            $this->api('POST', $list, 422, ['year' => 1800] + $vehicle);
-            $car = $this->api('POST', $list, 201, $vehicle);
+            $this->api(Request::METHOD_POST, $list, 422, ['year' => 1800] + $vehicle);
+            $car = $this->api(Request::METHOD_POST, $list, 201, $vehicle);
             self::assertSame('AB'.strtoupper($token).'1', $car['plate_number']);
             $detail = 'vehicles/'.$car['id'];
-            self::assertSame($car, $this->api('GET', $detail, 200));
+            self::assertSame($car, $this->api(Request::METHOD_GET, $detail, 200));
             $secondList = 'customers/'.$second['id'].'/vehicles';
-            $this->api('POST', $secondList, 409, ['plate_number' => $car['plate_number']] + $vehicle);
-            self::assertSame([], $this->api('GET', $secondList, 200)['data']);
-            $next = $this->api('POST', $list, 201, ['plate_number' => $token] + $vehicle);
-            self::assertSame([$next], $this->api('GET', $list.'?per_page=1&page=2', 200)['data']);
-            $this->api('PATCH', $detail, 409, ['plate_number' => $token]);
-            $this->api('PATCH', $detail, 422, ['customer_id' => $second['id']]);
-            self::assertSame(array_replace($car, ['year' => 2021]), $this->api('PATCH', $detail, 200, ['year' => 2021]));
+            $this->api(Request::METHOD_POST, $secondList, 409, ['plate_number' => $car['plate_number']] + $vehicle);
+            self::assertSame([], $this->api(Request::METHOD_GET, $secondList, 200)['data']);
+            $next = $this->api(Request::METHOD_POST, $list, 201, ['plate_number' => $token] + $vehicle);
+            self::assertSame([$next], $this->api(Request::METHOD_GET, $list.'?per_page=1&page=2', 200)['data']);
+            $this->api(Request::METHOD_PATCH, $detail, 409, ['plate_number' => $token]);
+            $this->api(Request::METHOD_PATCH, $detail, 422, ['customer_id' => $second['id']]);
+            self::assertSame(array_replace($car, ['year' => 2021]), $this->api(Request::METHOD_PATCH, $detail, 200, ['year' => 2021]));
             try {
                 $db->prepare('DELETE FROM customers WHERE id=?')->execute([$first['id']]);
                 self::fail('Expected restricted deletion');
             } catch (PDOException $e) {
-                self::assertSame('23503', $e->getCode());
+                self::assertSame(SqlState::ForeignKeyViolation->value, $e->getCode());
             }
         } finally {
             $db->prepare('DELETE FROM vehicles WHERE customer_id IN (SELECT id FROM customers WHERE email IN (?,?))')->execute([$email, $other]);

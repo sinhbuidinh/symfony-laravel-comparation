@@ -6,7 +6,6 @@ use DomainException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
 use PDO;
-use Symfony\Component\HttpFoundation\Response;
 use Throwable;
 use UnexpectedValueException;
 
@@ -48,12 +47,16 @@ final class WorkOrderRepository
         return $this->rows('SELECT * FROM work_order_history WHERE work_order_id = ? ORDER BY version', [$id]);
     }
 
-    public function search(array $filters): array
+    public function search(array $filters, ?int $mechanic): array
     {
         $page = WorkOrderWorkflow::number($filters['page'] ?? 1, Pagination::MAX_PAGE);
         $size = WorkOrderWorkflow::number($filters['per_page'] ?? Pagination::DEFAULT_SIZE, Pagination::MAX_SIZE);
         $sql = 'SELECT * FROM work_orders WHERE true';
         $params = [];
+        if ($mechanic !== null) {
+            $sql .= ' AND mechanic_id = ?';
+            $params[] = $mechanic;
+        }
         if (isset($filters['vehicle_id'])) {
             $sql .= ' AND vehicle_id = ?';
             $params[] = WorkOrderWorkflow::number($filters['vehicle_id']);
@@ -90,7 +93,7 @@ final class WorkOrderRepository
         }
     }
 
-    private function update(array $order, object $input, int $actor, ?string $token, bool $assign): array
+    private function update(array $order, object $input, int $actor, bool $assign): array
     {
         if ($order['version'] !== WorkOrderWorkflow::number($input->version ?? null)) {
             throw new DomainException('Stale version. Reload the work order.');
@@ -106,12 +109,6 @@ final class WorkOrderRepository
         }
         $next = WorkOrderWorkflow::advance($order, $input);
         switch (WorkOrderStatus::from($next['status'])) {
-            case WorkOrderStatus::Approved:
-                $permission = $this->rows('SELECT token_hash FROM work_order_approvers WHERE actor_id = ? FOR SHARE', [$actor]);
-                if (! $token || ! hash_equals($permission[0]['token_hash'] ?? '', hash('sha256', $token))) {
-                    throw new DomainException('Approval permission required.', Response::HTTP_FORBIDDEN);
-                }
-                break;
             case WorkOrderStatus::InProgress:
                 $this->activeMechanic($order['mechanic_id']);
                 break;
@@ -130,14 +127,13 @@ final class WorkOrderRepository
         ])[0];
     }
 
-    public function write(?int $id, object $input, ?string $token, bool $assign): array
+    public function write(?int $id, object $input, int $actor, bool $assign): array
     {
-        $actor = WorkOrderWorkflow::number($input->actor_id ?? null);
         $reason = isset($input->reason) ? WorkOrderWorkflow::required($input->reason, 'reason') : null;
         $this->db->beginTransaction();
         try {
             $before = $id ? $this->get($id, true) : null;
-            $order = $before ? $this->update($before, $input, $actor, $token, $assign) : $this->create($input, $actor);
+            $order = $before ? $this->update($before, $input, $actor, $assign) : $this->create($input, $actor);
             if (! $assign) {
                 $this->record($order, $before['status'] ?? null, $actor, $reason);
             }

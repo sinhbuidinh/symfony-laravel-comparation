@@ -44,7 +44,7 @@ final class BookingController
     public function bookings(Request $request, ?string $id = null): JsonResponse
     {
         return $this->respond(function () use ($request, $id) {
-            if ($request->isMethod('POST')) {
+            if ($request->isMethod(Request::METHOD_POST)) {
                 return $this->change($request, BookingAction::Create);
             }
             if ($id !== null) {
@@ -63,7 +63,7 @@ final class BookingController
             }
 
             return $this->repository->search($filters, $this->number($filters['page'] ?? 1, Pagination::MAX_PAGE), $this->number($filters['per_page'] ?? Pagination::DEFAULT_SIZE, Pagination::MAX_SIZE));
-        }, $request->isMethod('POST') ? JsonResponse::HTTP_CREATED : JsonResponse::HTTP_OK);
+        }, $request->isMethod(Request::METHOD_POST) ? JsonResponse::HTTP_CREATED : JsonResponse::HTTP_OK);
     }
 
     private function find(string $id): Booking
@@ -98,7 +98,7 @@ final class BookingController
             throw new InvalidArgumentException('A reason is required.');
         }
 
-        return $this->repository->transaction(function () use ($action, $id, $data, $reason) {
+        return $this->repository->transaction(function () use ($action, $id, $data, $reason, $request) {
             if ($id === null) {
                 $booking = new Booking([
                     'customer_id' => $this->number($data['customer_id'] ?? null),
@@ -126,7 +126,7 @@ final class BookingController
                 $booking->values['starts_at'] = $start->format('Y-m-d H:i:s.uP');
                 $booking->values['ends_at'] = $end->format('Y-m-d H:i:s.uP');
             }
-            $actor = $this->number($data['actor_id'] ?? $booking->values['customer_id']);
+            $actor = $request->attributes->get(Staff::REQUEST_ATTRIBUTE)['id'];
             $this->repository->save($booking);
             $this->repository->record($before, $booking->values, $actor, trim($reason));
 

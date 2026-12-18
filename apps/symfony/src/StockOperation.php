@@ -4,6 +4,8 @@ namespace App;
 
 enum StockOperation: string
 {
+    public const PATTERN = self::Receive->value.'|'.self::Reserve->value.'|'.self::Consume->value.'|'.self::Release->value.'|'.self::Return->value;
+
     case Receive = 'receive';
     case Reserve = 'reserve';
     case Consume = 'consume';

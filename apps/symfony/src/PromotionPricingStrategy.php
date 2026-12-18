@@ -8,7 +8,7 @@ final class PromotionPricingStrategy implements PricingStrategyInterface
 
     public function supports(PricingContext $context): bool
     {
-        return ! $context->insured && $context->promotion === 'SAVE5';
+        return ! $context->insured && $context->promotion === PromotionCode::SaveFive->value;
     }
 
     public function calculate(PricingContext $context): Money

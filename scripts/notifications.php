@@ -1,5 +1,6 @@
 <?php
 
+use App\NotificationCommand;
 use App\NotificationWorker;
 
 require '/app/vendor/autoload.php';
@@ -7,21 +8,21 @@ require '/app/vendor/autoload.php';
 $db = new PDO('pgsql:host='.getenv('DB_HOST').';dbname='.getenv('DB_DATABASE'), getenv('DB_USERNAME'), getenv('DB_PASSWORD'));
 $db->exec("SET TIME ZONE 'UTC'");
 $worker = new NotificationWorker($db);
-$command = $argv[1] ?? '';
+$command = NotificationCommand::tryFrom($argv[1] ?? '');
 switch ($command) {
-    case 'failed':
+    case NotificationCommand::Failed:
         echo json_encode($worker->failed(), JSON_PRETTY_PRINT | JSON_THROW_ON_ERROR).PHP_EOL;
         exit;
-    case 'retry':
+    case NotificationCommand::Retry:
         exit($worker->retry($argv[2] ?? '') ? 0 : 1);
-    case 'reminders':
+    case NotificationCommand::Reminders:
         echo $worker->reminders().PHP_EOL;
         exit;
-    case 'publish':
+    case NotificationCommand::Publish:
         while ($worker->publish()) {}
         exit;
-    case 'consume':
-    case 'work':
+    case NotificationCommand::Consume:
+    case NotificationCommand::Work:
         break;
     default:
         exit("Use publish, consume, reminders, work, failed or retry UUID\n");
@@ -51,7 +52,7 @@ $send = static function (array $message) use ($url): void {
     }
 };
 
-if ($command === 'consume') {
+if ($command === NotificationCommand::Consume) {
     while ($worker->consume($send)) {}
     exit;
 }

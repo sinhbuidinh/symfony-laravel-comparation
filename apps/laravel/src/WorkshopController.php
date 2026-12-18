@@ -49,7 +49,7 @@ final class WorkshopController
             return $this->missing();
         }
         try {
-            if (in_array($request->getMethod(), ['GET', 'HEAD'], true)) {
+            if (in_array($request->getMethod(), [Request::METHOD_GET, Request::METHOD_HEAD], true)) {
                 if ($recordId === null) {
                     $query = $request->query->all();
                     $page = filter_var($query['page'] ?? 1, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => Pagination::MAX_PAGE]]);
@@ -70,7 +70,7 @@ final class WorkshopController
                 $row = $this->repository->save($vehicle, $recordId, $ownerId, (array) $body);
             }
 
-            return $row === null ? $this->missing() : new JsonResponse($row, $request->isMethod('POST') ? JsonResponse::HTTP_CREATED : JsonResponse::HTTP_OK);
+            return $row === null ? $this->missing() : new JsonResponse($row, $request->isMethod(Request::METHOD_POST) ? JsonResponse::HTTP_CREATED : JsonResponse::HTTP_OK);
         } catch (InvalidArgumentException $e) {
             return ApiError::ValidationError->response($e->getMessage());
         } catch (PDOException $e) {

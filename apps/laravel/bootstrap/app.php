@@ -1,40 +1,44 @@
 <?php
 
-use App\BookingController;
-use App\HealthController;
-use App\InventoryController;
-use App\InvoiceController;
-use App\WorkOrderController;
-use App\WorkshopController;
+use App\ApiAction;
+use App\AuthenticateStaff;
+use App\StockOperation;
 use Illuminate\Foundation\Application;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Route;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(using: function () {
-        Route::post('/api/spare-parts', [InventoryController::class, 'create']);
-        Route::patch('/api/spare-parts/{id}', [InventoryController::class, 'update']);
-        Route::get('/api/spare-parts/{id}/balance', [InventoryController::class, 'balance']);
-        Route::get('/api/spare-parts/{id}/ledger', [InventoryController::class, 'ledger']);
-        Route::post('/api/spare-parts/{id}/{operation}', [InventoryController::class, 'stock'])->where('operation', 'receive|reserve|consume|release|return');
-        Route::post('/api/work-orders/{id}/invoice', [InvoiceController::class, 'generate']);
-        Route::get('/api/invoices/{id}', [InvoiceController::class, 'detail']);
-        Route::post('/api/invoices/{id}/void', [InvoiceController::class, 'voidInvoice']);
-        Route::match(['GET', 'POST'], '/api/work-orders', [WorkOrderController::class, 'orders']);
-        Route::match(['GET'], '/api/work-orders/{id}', [WorkOrderController::class, 'detail']);
-        Route::match(['GET'], '/api/work-orders/{id}/history', [WorkOrderController::class, 'history']);
-        Route::match(['POST'], '/api/work-orders/{id}/assignments', [WorkOrderController::class, 'assign']);
-        Route::match(['POST'], '/api/work-orders/{id}/transitions', [WorkOrderController::class, 'transition']);
-        Route::match(['GET', 'POST'], '/api/bookings', [BookingController::class, 'bookings']);
-        Route::match(['GET'], '/api/bookings/{id}', [BookingController::class, 'bookings']);
-        Route::match(['POST'], '/api/bookings/{id}/cancel', [BookingController::class, 'cancel']);
-        Route::match(['POST'], '/api/bookings/{id}/reschedule', [BookingController::class, 'reschedule']);
-        Route::match(['GET'], '/api/mechanics/{id}/availability', [BookingController::class, 'availability']);
-        Route::get('/health/live', [HealthController::class, 'live']);
-        Route::get('/health/ready', [HealthController::class, 'ready']);
-        Route::match(['GET', 'POST'], '/api/customers', [WorkshopController::class, 'customers']);
-        Route::match(['GET', 'PATCH'], '/api/customers/{id}', [WorkshopController::class, 'customer']);
-        Route::match(['GET', 'POST'], '/api/customers/{id}/vehicles', [WorkshopController::class, 'vehicles']);
-        Route::match(['GET', 'PATCH'], '/api/vehicles/{id}', [WorkshopController::class, 'vehicle']);
+        Route::get('/health/live', ApiAction::Live->value);
+        Route::get('/health/ready', ApiAction::Ready->value);
+        Route::post('/api/auth/login', ApiAction::Login->value);
+        Route::middleware(AuthenticateStaff::class)->group(function () {
+            Route::post('/api/auth/register', ApiAction::Register->value);
+            Route::get('/api/auth/me', ApiAction::CurrentUser->value);
+            Route::post('/api/auth/logout', ApiAction::Logout->value);
+            Route::post('/api/spare-parts', ApiAction::CreatePart->value);
+            Route::patch('/api/spare-parts/{id}', ApiAction::UpdatePart->value);
+            Route::get('/api/spare-parts/{id}/balance', ApiAction::StockBalance->value);
+            Route::get('/api/spare-parts/{id}/ledger', ApiAction::StockLedger->value);
+            Route::post('/api/spare-parts/{id}/{operation}', ApiAction::ChangeStock->value)->whereIn('operation', StockOperation::cases());
+            Route::post('/api/work-orders/{id}/invoice', ApiAction::GenerateInvoice->value);
+            Route::get('/api/invoices/{id}', ApiAction::ViewInvoice->value);
+            Route::post('/api/invoices/{id}/void', ApiAction::VoidInvoice->value);
+            Route::match([Request::METHOD_GET, Request::METHOD_POST], '/api/work-orders', ApiAction::WorkOrders->value);
+            Route::match([Request::METHOD_GET], '/api/work-orders/{id}', ApiAction::ViewOrder->value);
+            Route::match([Request::METHOD_GET], '/api/work-orders/{id}/history', ApiAction::OrderHistory->value);
+            Route::match([Request::METHOD_POST], '/api/work-orders/{id}/assignments', ApiAction::AssignMechanic->value);
+            Route::match([Request::METHOD_POST], '/api/work-orders/{id}/transitions', ApiAction::TransitionOrder->value);
+            Route::match([Request::METHOD_GET, Request::METHOD_POST], '/api/bookings', ApiAction::Bookings->value);
+            Route::match([Request::METHOD_GET], '/api/bookings/{id}', ApiAction::Bookings->value);
+            Route::match([Request::METHOD_POST], '/api/bookings/{id}/cancel', ApiAction::CancelBooking->value);
+            Route::match([Request::METHOD_POST], '/api/bookings/{id}/reschedule', ApiAction::RescheduleBooking->value);
+            Route::match([Request::METHOD_GET], '/api/mechanics/{id}/availability', ApiAction::MechanicAvailability->value);
+            Route::match([Request::METHOD_GET, Request::METHOD_POST], '/api/customers', ApiAction::Customers->value);
+            Route::match([Request::METHOD_GET, Request::METHOD_PATCH], '/api/customers/{id}', ApiAction::Customer->value);
+            Route::match([Request::METHOD_GET, Request::METHOD_POST], '/api/customers/{id}/vehicles', ApiAction::Vehicles->value);
+            Route::match([Request::METHOD_GET, Request::METHOD_PATCH], '/api/vehicles/{id}', ApiAction::Vehicle->value);
+        });
     })
     ->withMiddleware()
     ->withExceptions()

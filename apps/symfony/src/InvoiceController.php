@@ -36,6 +36,8 @@ final class InvoiceController
                 throw new InvalidArgumentException('Expected a JSON object.');
             }
 
+            $input->actor_id = $request->attributes->get(Staff::REQUEST_ATTRIBUTE)['id'];
+
             return $this->repository->write(WorkOrderWorkflow::number($id), $input, $void);
         }, $void ? JsonResponse::HTTP_OK : JsonResponse::HTTP_CREATED);
     }

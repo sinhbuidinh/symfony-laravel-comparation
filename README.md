@@ -30,6 +30,45 @@ sh scripts/test-laravel.sh
 sh scripts/contract-tests.sh
 ```
 
+## Staff authentication
+
+After migration, create the first administrator separately in each empty staff
+database. Run these commands in Bash and substitute your own email address.
+The password is read from standard input. Use 12–72 bytes.
+
+```bash
+read -rs -p 'Admin password: ' password
+printf '%s\n' "$password" | docker compose exec -T symfony php /scripts/create-admin.php admin@example.org
+printf '%s\n' "$password" | docker compose exec -T laravel php /scripts/create-admin.php admin@example.org
+unset password
+```
+
+Health probes and login are public. Send JSON and use the returned token in
+`Authorization: Bearer <token>` for all other API requests. Use HTTPS outside
+local development. Each app has independent accounts and sessions.
+
+| Method and path | Contract |
+|---|---|
+| POST /api/auth/login | Send `email` and `password` to receive `token` and `expires_at`. |
+| GET /api/auth/me | Returns `id`, `email`, `role` and `mechanic_id`. |
+| POST /api/auth/register | Admin only. Send `email`, `password` and `role`. Only MECHANIC accounts require and accept a numeric, active, unique `mechanic_id`. |
+| POST /api/auth/logout | Immediately revokes the presented token. Other sessions remain valid. |
+
+Tokens expire after eight hours. Log in again to obtain a new token. Only
+SHA-256 token digests are stored. Missing, invalid, expired and revoked tokens
+return 401. Insufficient permissions return 403. Registration, login attempts
+with valid credential format, and logout are recorded in `security_audit`.
+The authenticated staff ID overrides any supplied `actor_id` for bookings,
+work orders and invoices. Legacy work order approval tokens no longer grant access.
+
+The [role matrix](docs/requirements/07-security.md) applies to both apps.
+Admins and managers can perform all workshop operations. Only admins can
+register users. Receptionists can manage customers, vehicles and bookings,
+create, view, assign and cancel orders, read inventory, and issue and view
+invoices. Mechanics can view assigned orders and their history, inspect them,
+submit estimates, start or pause repairs, submit completed items and close
+paid orders. Existing workflow and payment checks still apply.
+
 ## Notification workers
 
 After migrating, run one worker per app. Review existing unpublished events before

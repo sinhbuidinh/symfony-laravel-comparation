@@ -1,5 +1,6 @@
 <?php
 
+use App\BookingStatus;
 use App\EventType;
 use App\NotificationWorker;
 use PHPUnit\Framework\TestCase;
@@ -13,10 +14,11 @@ final class NotificationTest extends TestCase
     protected function setUp(): void
     {
         $this->db = new PDO('pgsql:host='.getenv('DB_HOST').';dbname='.getenv('DB_DATABASE'), getenv('DB_USERNAME'), getenv('DB_PASSWORD'));
+        $active = BookingStatus::Active->value;
         $this->db->exec("CREATE TEMP TABLE outbox_messages (LIKE public.outbox_messages INCLUDING ALL);
             CREATE TEMP TABLE notification_queue (LIKE public.notification_queue INCLUDING ALL);
             CREATE TEMP TABLE customers AS SELECT 1 AS id,'alice@example.org' AS email;
-            CREATE TEMP TABLE bookings AS SELECT 1 AS id,1 AS customer_id,now()+interval '1 hour' AS starts_at,'active' AS status;
+            CREATE TEMP TABLE bookings AS SELECT 1 AS id,1 AS customer_id,now()+interval '1 hour' AS starts_at,'$active' AS status;
             CREATE TEMP TABLE vehicles AS SELECT 1 AS id,1 AS customer_id;
             CREATE TEMP TABLE work_orders AS SELECT 1 AS id,1 AS vehicle_id");
         $this->worker = new NotificationWorker($this->db);
@@ -88,7 +90,7 @@ final class NotificationTest extends TestCase
         self::assertSame(1, $this->worker->reminders());
         self::assertSame(0, $this->worker->reminders());
         self::assertTrue($this->worker->publish());
-        $this->db->exec("UPDATE bookings SET status='cancelled'");
+        $this->db->prepare('UPDATE bookings SET status=?')->execute([BookingStatus::Cancelled->value]);
         $sent = false;
         self::assertTrue($this->worker->consume(function () use (&$sent) {
             $sent = true;

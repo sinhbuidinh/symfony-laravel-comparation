@@ -11,7 +11,7 @@ final class HealthController
 {
     public function live(): JsonResponse
     {
-        return new JsonResponse(['status' => 'live']);
+        return new JsonResponse(['status' => HealthStatus::Live->value]);
     }
 
     public function ready(): JsonResponse
@@ -20,9 +20,9 @@ final class HealthController
             DB::select('SELECT 1');
             Redis::connection()->command('ping');
         } catch (Throwable) {
-            return new JsonResponse(['status' => 'unavailable'], JsonResponse::HTTP_SERVICE_UNAVAILABLE);
+            return new JsonResponse(['status' => HealthStatus::Unavailable->value], JsonResponse::HTTP_SERVICE_UNAVAILABLE);
         }
 
-        return new JsonResponse(['status' => 'ready']);
+        return new JsonResponse(['status' => HealthStatus::Ready->value]);
     }
 }

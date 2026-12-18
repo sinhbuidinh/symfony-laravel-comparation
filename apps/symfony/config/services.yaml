@@ -21,3 +21,13 @@ services:
   App\InvoiceController:
     autowire: true
     tags: [controller.service_arguments]
+  App\Accounts: ~
+  App\StaffProvider:
+    autowire: true
+  App\WorkshopPolicy: ~
+  App\WorkshopVoter:
+    autowire: true
+    tags: [security.voter]
+  App\AuthController:
+    autowire: true
+    tags: [controller.service_arguments]
