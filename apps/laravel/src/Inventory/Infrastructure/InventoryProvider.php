@@ -1,6 +1,6 @@
 <?php
 
-namespace App;
+namespace App\Inventory\Infrastructure;
 
 use App\Inventory\Application\Contract\ImportBatchRepositoryInterface;
 use App\Inventory\Application\Contract\InventoryExportSource;

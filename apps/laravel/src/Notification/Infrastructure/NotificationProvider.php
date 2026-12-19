@@ -1,6 +1,6 @@
 <?php
 
-namespace App;
+namespace App\Notification\Infrastructure;
 
 use App\Notification\Application\Outbox;
 use App\Notification\Infrastructure\Persistence\PostgresOutbox;

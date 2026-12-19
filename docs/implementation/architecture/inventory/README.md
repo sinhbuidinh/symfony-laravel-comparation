@@ -55,8 +55,8 @@ Leave the existing Application/Import, Application/Export and Infrastructure/Csv
 
 ### Wiring checks
 
-- **Both apps** — Update `src/ApiAction.php`, namespace imports, tests and fixtures. Keep the five operation strings unchanged. Check unknown operations and role restrictions.
-- **Laravel** — Update `bootstrap/app.php` where routes use `StockOperation::cases()`. Bind ports through `src/InventoryProvider.php` and verify provider registration.
+- **Both apps** — Update `src/Bootstrap/Http/ApiAction.php`, namespace imports, tests and fixtures. Keep the five operation strings unchanged. Check unknown operations and role restrictions.
+- **Laravel** — Update `bootstrap/app.php` where routes use `StockOperation::cases()`. Bind ports through `src/Inventory/Infrastructure/InventoryProvider.php` and verify provider registration.
 - **Symfony** — Update the `StockOperation::PATTERN` reference in `config/routes.yaml` and the aliases and controller tags in `config/services.yaml`. Refresh compiled test and production caches when needed.
 
 ## Acceptance scenarios

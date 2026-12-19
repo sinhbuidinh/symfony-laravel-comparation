@@ -1,6 +1,6 @@
 <?php
 
-use App\HealthStatus;
+use App\Bootstrap\Http\HealthStatus;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;

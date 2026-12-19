@@ -100,7 +100,7 @@ services:
   App\Workshop\Presentation\Http\WorkshopController:
     autowire: true
     tags: [controller.service_arguments]
-  App\HealthController:
+  App\Bootstrap\Http\HealthController:
     tags: [controller.service_arguments]
   App\Invoice\Infrastructure\Persistence\InvoiceRepository: ~
   App\Invoice\Presentation\Http\InvoiceController:

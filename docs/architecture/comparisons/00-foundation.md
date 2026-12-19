@@ -32,7 +32,7 @@ Both apps, 2026-12-19, working tree based on `dcf43dc`. Each app owns its PHP cl
 
 Pricing, Inventory, Invoice and Workshop tests follow the new imports. Composer still maps App to src. No aliases or changes to routes, service IDs, fixtures, security configuration or CLI class strings were necessary.
 
-The remaining root types belong to framework bootstrap.
+Only Symfony keeps a class at the source root, its framework entry point `Kernel.php`. Both apps group route actions and health probes under `Bootstrap/Http`. Laravel providers live in the Infrastructure layer of the module they configure.
 
 - Both routers use ApiAction to name controller methods with Symfony's `::` or Laravel's `@`. HealthController and HealthStatus own public probes. Live needs no connection. Ready runs SELECT 1 and PING via Symfony's separate PDO and Predis clients or Laravel's DB and Redis facades.
 - Symfony Kernel loads framework configuration, service aliases, routes and security. Laravel's BookingProvider, InventoryProvider, InvoiceProvider, NotificationProvider, WorkOrderProvider and WorkshopProvider bind their respective modules in bootstrap/providers.php. Identity's AuthProvider stays in Identity.

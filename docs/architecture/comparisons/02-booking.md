@@ -49,7 +49,7 @@ blank or NUL-containing input. Booking returns immutable transition results.
 
 Symfony uses [service aliases](../../../apps/symfony/config/services.yaml) and
 a PDO connection per repository service. Laravel uses
-[BookingProvider](../../../apps/laravel/src/BookingProvider.php) and the framework
+[BookingProvider](../../../apps/laravel/src/Booking/Infrastructure/BookingProvider.php) and the framework
 connection. Both bind the availability and repository interfaces to the same
 adapter class. Commands use one repository instance throughout each transaction.
 WorkOrder and notification processing still use BookingStatus in their own SQL.

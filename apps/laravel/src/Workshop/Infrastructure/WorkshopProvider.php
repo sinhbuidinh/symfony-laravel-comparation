@@ -1,6 +1,6 @@
 <?php
 
-namespace App;
+namespace App\Workshop\Infrastructure;
 
 use App\Workshop\Application\WorkshopRepositoryInterface;
 use App\Workshop\Infrastructure\Persistence\WorkshopRepository;

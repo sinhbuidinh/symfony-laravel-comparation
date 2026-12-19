@@ -1,6 +1,6 @@
 <?php
 
-namespace App;
+namespace App\Bootstrap\Http;
 
 use App\Booking\Presentation\Http\BookingController;
 use App\Identity\Presentation\Http\AuthController;

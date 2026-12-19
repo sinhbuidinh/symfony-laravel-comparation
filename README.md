@@ -180,7 +180,7 @@ code --reuse-window .
 
 ### How the VS Code settings help navigation
 
-Both apps define `App\HealthController` and install their own copy of `PHPUnit\Framework\TestCase`. Each Docker container uses its own Composer autoloader. VS Code looks up definitions in the PHP extension's local index, which can contain both copies.
+Both apps define `App\Bootstrap\Http\HealthController` and install their own copy of `PHPUnit\Framework\TestCase`. Each Docker container uses its own Composer autoloader. VS Code looks up definitions in the PHP extension's local index, which can contain both copies.
 
 | Setting | Purpose |
 | --- | --- |

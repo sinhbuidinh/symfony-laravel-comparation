@@ -1,6 +1,6 @@
 <?php
 
-namespace App;
+namespace App\Invoice\Infrastructure;
 
 use App\Invoice\Application\InvoiceStore;
 use App\Invoice\Infrastructure\Persistence\InvoiceRepository;

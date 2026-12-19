@@ -1,6 +1,6 @@
 <?php
 
-namespace App;
+namespace App\Bootstrap\Http;
 
 use PDO;
 use Predis\Client;

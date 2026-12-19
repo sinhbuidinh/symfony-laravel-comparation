@@ -1,6 +1,6 @@
 <?php
 
-namespace App;
+namespace App\Booking\Infrastructure;
 
 use App\Booking\Application\AvailabilityCheckerInterface;
 use App\Booking\Application\BookingRepositoryInterface;

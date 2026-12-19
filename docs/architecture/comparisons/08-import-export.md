@@ -9,7 +9,7 @@ Baseline `eac2bfedae9afce73e43968c743b666ddf7d0682c87a9eab01fd5919abdcaa08` and 
 | Concern | Symfony | Laravel |
 |---|---|---|
 | Feature code | [Inventory](../../../apps/symfony/src/Inventory/) | [Inventory](../../../apps/laravel/src/Inventory/) |
-| Container | [Aliases and public CLI operations](../../../apps/symfony/config/services.yaml) | [Provider and scoped repository](../../../apps/laravel/src/InventoryProvider.php) |
+| Container | [Aliases and public CLI operations](../../../apps/symfony/config/services.yaml) | [Provider and scoped repository](../../../apps/laravel/src/Inventory/Infrastructure/InventoryProvider.php) |
 | HTTP and database tests | [InventoryCsvTest](../../../apps/symfony/tests/InventoryCsvTest.php) | [InventoryCsvTest](../../../apps/laravel/tests/InventoryCsvTest.php) |
 | Rules and retry tests | [InventoryImportTest](../../../apps/symfony/tests/InventoryImportTest.php) | [InventoryImportTest](../../../apps/laravel/tests/InventoryImportTest.php) |
 

@@ -1,6 +1,6 @@
 <?php
 
-use App\ApiAction;
+use App\Bootstrap\Http\ApiAction;
 use App\Identity\Presentation\Http\AuthenticateStaff;
 use App\Inventory\Domain\Enum\StockOperation;
 use Illuminate\Foundation\Application;

@@ -30,7 +30,8 @@ Review the current [Laravel](../../../../apps/laravel/src/) and [Symfony](../../
 | Shared/Domain | Money and Input provide common value and validation rules. |
 | Shared/Presentation | ApiError formats responses. HTTP parsers and WorkOrderQuery use limits in Shared/Application/Pagination. |
 | Shared/Infrastructure | SqlState belongs with database adapters. Keep it out of business rules. |
-| Framework bootstrap | Kernel, providers, route registration, health endpoints and runtime checks remain framework-specific. |
+| Bootstrap/Http | ApiAction maps routes to controllers. HealthController and HealthStatus handle public probes. |
+| Framework bootstrap | Symfony keeps Kernel.php at the source root. Laravel registers module Infrastructure providers in bootstrap/providers.php. |
 
 ## Acceptance scenarios
 

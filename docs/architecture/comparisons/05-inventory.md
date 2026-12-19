@@ -50,7 +50,7 @@ StockCommand validates the operation-specific fields. ChangeStock coordinates al
 
 | Concern | Laravel | Symfony |
 |---|---|---|
-| Wiring | [InventoryProvider](../../../apps/laravel/src/InventoryProvider.php) binds three ports and the container resolves controllers | [Service configuration](../../../apps/symfony/config/services.yaml) declares aliases, services and controller tags |
+| Wiring | [InventoryProvider](../../../apps/laravel/src/Inventory/Infrastructure/InventoryProvider.php) binds three ports and the container resolves controllers | [Service configuration](../../../apps/symfony/config/services.yaml) declares aliases, services and controller tags |
 | Route constraints | [Bootstrap](../../../apps/laravel/bootstrap/app.php) uses enum cases | [Routes](../../../apps/symfony/config/routes.yaml) reference the enum pattern |
 | Persistence | InventoryConnection takes the framework connection's PDO | InventoryConnection opens PDO with the app's database environment |
 | Integration tests | [InventoryTest](../../../apps/laravel/tests/InventoryTest.php) boots the Laravel kernel | [InventoryTest](../../../apps/symfony/tests/InventoryTest.php) boots the Symfony test kernel |

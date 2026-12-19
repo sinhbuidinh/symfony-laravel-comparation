@@ -2,7 +2,7 @@
 
 namespace App\Identity\Infrastructure\Security;
 
-use App\ApiAction;
+use App\Bootstrap\Http\ApiAction;
 use App\Identity\Domain\Enum\StaffRole;
 use App\Identity\Presentation\Http\StaffContext;
 use App\Shared\Domain\Input;

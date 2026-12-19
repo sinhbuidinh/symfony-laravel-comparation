@@ -1,6 +1,6 @@
 <?php
 
-namespace App;
+namespace App\Bootstrap\Http;
 
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Redis;
