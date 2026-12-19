@@ -1,6 +1,6 @@
 <?php
 
-namespace App;
+namespace App\Identity\Domain\Enum;
 
 enum StaffRole: string
 {

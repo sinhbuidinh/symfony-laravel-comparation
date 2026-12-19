@@ -3,12 +3,12 @@
 namespace App\Invoice\Presentation\Http;
 
 use App\ApiError;
+use App\Identity\Presentation\Http\StaffContext;
 use App\Invoice\Application\GenerateInvoice;
 use App\Invoice\Application\GetInvoice;
 use App\Invoice\Application\VoidInvoice;
 use App\Shared\Input;
 use App\SqlState;
-use App\Staff;
 use DomainException;
 use InvalidArgumentException;
 use PDOException;
@@ -49,7 +49,7 @@ final class InvoiceController
         if (! is_object($input)) {
             throw new InvalidArgumentException('Expected a JSON object.');
         }
-        $input->actor_id = Input::number($request->attributes->get(Staff::REQUEST_ATTRIBUTE)['id']);
+        $input->actor_id = Input::number($request->attributes->get(StaffContext::REQUEST_ATTRIBUTE)['id']);
 
         return $input;
     }

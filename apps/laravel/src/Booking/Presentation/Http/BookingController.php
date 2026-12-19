@@ -9,8 +9,8 @@ use App\Booking\Domain\BookingInterval;
 use App\Booking\Domain\BookingReason;
 use App\Booking\Domain\Enum\BookingAction;
 use App\Booking\Domain\Enum\BookingStatus;
+use App\Identity\Presentation\Http\StaffContext;
 use App\Pagination;
-use App\Staff;
 use DateTimeImmutable;
 use DomainException;
 use Illuminate\Http\Request;
@@ -99,7 +99,7 @@ final class BookingController
         }
 
         $reason = new BookingReason($reason);
-        $actor = $request->attributes->get(Staff::REQUEST_ATTRIBUTE)['id'];
+        $actor = $request->attributes->get(StaffContext::REQUEST_ATTRIBUTE)['id'];
 
         return match ($action) {
             BookingAction::Create => $this->commands->create(

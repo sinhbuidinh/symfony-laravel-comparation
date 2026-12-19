@@ -1,5 +1,6 @@
 <?php
 
+use App\Identity\Domain\Enum\StaffRole;
 use App\Invoice\Application\GenerateInvoice;
 use App\Invoice\Infrastructure\Persistence\InvoiceRepository;
 use App\Kernel;
@@ -7,7 +8,6 @@ use App\Pricing\Application\CalculatePrice;
 use App\Pricing\Domain\Enum\LineKind;
 use App\Pricing\Domain\Enum\PromotionCode;
 use App\SqlState;
-use App\StaffRole;
 use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;

@@ -1,6 +1,6 @@
 <?php
 
-use App\StaffRole;
+use App\Identity\Domain\Enum\StaffRole;
 
 trait StaffFixture
 {

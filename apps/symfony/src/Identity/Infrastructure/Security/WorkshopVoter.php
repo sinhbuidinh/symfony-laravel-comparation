@@ -1,6 +1,6 @@
 <?php
 
-namespace App;
+namespace App\Identity\Infrastructure\Security;
 
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\Authentication\Token\TokenInterface;

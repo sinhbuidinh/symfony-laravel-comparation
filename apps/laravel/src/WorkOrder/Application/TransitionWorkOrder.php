@@ -2,7 +2,7 @@
 
 namespace App\WorkOrder\Application;
 
-use App\StaffRole;
+use App\Identity\Domain\Enum\StaffRole;
 use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 use App\WorkOrder\Domain\Workflow\WorkOrderWorkflow;
 use DomainException;

@@ -1,7 +1,9 @@
 <?php
 
-namespace App;
+namespace App\Identity\Infrastructure\Security;
 
+use App\ApiError;
+use App\Identity\Application\GetCurrentUser;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\Security\Core\Exception\AccessDeniedException;
@@ -17,7 +19,7 @@ use Symfony\Component\Security\Http\EntryPoint\AuthenticationEntryPointInterface
 
 final class StaffProvider implements AccessDeniedHandlerInterface, AccessTokenHandlerInterface, AuthenticationEntryPointInterface, AuthenticationFailureHandlerInterface, UserProviderInterface
 {
-    public function __construct(private Accounts $accounts) {}
+    public function __construct(private GetCurrentUser $currentUser) {}
 
     public function getUserBadgeFrom(string $accessToken): UserBadge
     {
@@ -26,7 +28,7 @@ final class StaffProvider implements AccessDeniedHandlerInterface, AccessTokenHa
 
     public function loadUserByIdentifier(string $identifier): Staff
     {
-        return $this->accounts->resolveHash($identifier) ?? throw new UserNotFoundException;
+        return new Staff($this->currentUser->resolveHash($identifier) ?? throw new UserNotFoundException);
     }
 
     public function supportsClass(string $class): bool

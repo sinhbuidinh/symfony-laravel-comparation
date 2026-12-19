@@ -93,14 +93,27 @@ services:
   App\Invoice\Presentation\Http\InvoiceController:
     autowire: true
     tags: [controller.service_arguments]
-  App\Accounts: ~
-  App\StaffProvider:
+  App\Identity\Infrastructure\Persistence\IdentityRepository: ~
+  App\Identity\Infrastructure\Security\NativeCredentials: ~
+  App\Identity\Application\StaffStore: '@App\Identity\Infrastructure\Persistence\IdentityRepository'
+  App\Identity\Application\SessionStore: '@App\Identity\Infrastructure\Persistence\IdentityRepository'
+  App\Identity\Application\Credentials: '@App\Identity\Infrastructure\Security\NativeCredentials'
+  App\Identity\Application\RegisterUser:
     autowire: true
-  App\WorkshopPolicy:
+    public: true
+  App\Identity\Application\AuthenticateUser:
     autowire: true
-  App\WorkshopVoter:
+  App\Identity\Application\GetCurrentUser:
+    autowire: true
+  App\Identity\Application\RevokeSession:
+    autowire: true
+  App\Identity\Infrastructure\Security\StaffProvider:
+    autowire: true
+  App\Identity\Infrastructure\Security\WorkshopPolicy:
+    autowire: true
+  App\Identity\Infrastructure\Security\WorkshopVoter:
     autowire: true
     tags: [security.voter]
-  App\AuthController:
+  App\Identity\Presentation\Http\AuthController:
     autowire: true
     tags: [controller.service_arguments]

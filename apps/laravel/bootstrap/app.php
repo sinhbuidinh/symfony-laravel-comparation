@@ -1,7 +1,7 @@
 <?php
 
 use App\ApiAction;
-use App\AuthenticateStaff;
+use App\Identity\Presentation\Http\AuthenticateStaff;
 use App\Inventory\Domain\Enum\StockOperation;
 use Illuminate\Foundation\Application;
 use Illuminate\Http\Request;

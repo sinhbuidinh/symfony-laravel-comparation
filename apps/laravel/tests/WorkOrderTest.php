@@ -1,7 +1,7 @@
 <?php
 
 use App\EventType;
-use App\StaffRole;
+use App\Identity\Domain\Enum\StaffRole;
 use App\WorkOrder\Application\TransitionWorkOrder;
 use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 use App\WorkOrder\Domain\Workflow\WorkOrderWorkflow;

@@ -1,12 +1,12 @@
 <?php
 
+use App\Identity\Domain\Enum\StaffRole;
 use App\Inventory\Application\Stock\ChangeStock;
 use App\Inventory\Application\Stock\StockCommand;
 use App\Inventory\Domain\Enum\StockOperation;
 use App\Inventory\Infrastructure\Persistence\InventoryConnection;
 use App\Inventory\Infrastructure\Persistence\StockRepository;
 use App\SqlState;
-use App\StaffRole;
 use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;

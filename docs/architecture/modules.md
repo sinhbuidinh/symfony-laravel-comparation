@@ -6,7 +6,7 @@
 
 | Module | Owns | Starting points |
 |---|---|---|
-| Identity | Staff accounts, authentication, roles and sessions | Accounts, Staff, StaffRole, AuthController |
+| Identity | Staff accounts, authentication, roles and sessions | [RegisterUser, AuthenticateUser, GetCurrentUser, RevokeSession and StaffRole](comparisons/07-security.md) |
 | Workshop | Customer, vehicle and mechanic profiles | WorkshopController, ProfileInput, WorkshopRepository |
 | Booking | Reservations, availability and overlap rules | Booking, BookingStatus, BookingRepositoryInterface |
 | WorkOrder | Assignment, repair transitions and history | WorkOrderWorkflow, WorkOrderRepository |

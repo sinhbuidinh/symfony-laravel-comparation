@@ -1,12 +1,12 @@
 <?php
 
+use App\Identity\Domain\Enum\StaffRole;
 use App\Inventory\Application\Export\ExportInventory;
 use App\Inventory\Application\Import\GetImportProgress;
 use App\Inventory\Application\Import\ProcessInventoryChunk;
 use App\Inventory\Infrastructure\Csv\CsvWriter;
 use App\Inventory\Infrastructure\Persistence\ImportBatchRepository;
 use App\Kernel;
-use App\StaffRole;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\File\UploadedFile;

@@ -3,9 +3,9 @@
 namespace App\WorkOrder\Presentation\Http;
 
 use App\ApiError;
+use App\Identity\Presentation\Http\StaffContext;
 use App\Shared\Input;
 use App\SqlState;
-use App\Staff;
 use App\WorkOrder\Application\AssignMechanic;
 use App\WorkOrder\Application\CreateWorkOrder;
 use App\WorkOrder\Application\TransitionWorkOrder;
@@ -32,17 +32,17 @@ final class WorkOrderController
             return $this->write($request);
         }
 
-        return $this->respond(fn () => $this->orders->search($request->query->all(), $request->attributes->get(Staff::REQUEST_ATTRIBUTE)['mechanic_id']));
+        return $this->respond(fn () => $this->orders->search($request->query->all(), $request->attributes->get(StaffContext::REQUEST_ATTRIBUTE)['mechanic_id']));
     }
 
     public function detail(Request $request, string $id): JsonResponse
     {
-        return $this->respond(fn () => $this->orders->detail(Input::number($id), $request->attributes->get(Staff::REQUEST_ATTRIBUTE)['mechanic_id']));
+        return $this->respond(fn () => $this->orders->detail(Input::number($id), $request->attributes->get(StaffContext::REQUEST_ATTRIBUTE)['mechanic_id']));
     }
 
     public function history(Request $request, string $id): JsonResponse
     {
-        return $this->respond(fn () => $this->orders->history(Input::number($id), $request->attributes->get(Staff::REQUEST_ATTRIBUTE)['mechanic_id']));
+        return $this->respond(fn () => $this->orders->history(Input::number($id), $request->attributes->get(StaffContext::REQUEST_ATTRIBUTE)['mechanic_id']));
     }
 
     public function transition(Request $request, string $id): JsonResponse
@@ -62,7 +62,7 @@ final class WorkOrderController
             if (! is_object($input)) {
                 throw new InvalidArgumentException('Expected a JSON object.');
             }
-            $actor = $request->attributes->get(Staff::REQUEST_ATTRIBUTE);
+            $actor = $request->attributes->get(StaffContext::REQUEST_ATTRIBUTE);
             $reason = isset($input->reason) ? Input::required($input->reason, 'reason') : null;
             if ($id === null) {
                 return $this->create->execute($input, $actor['id'], $reason);

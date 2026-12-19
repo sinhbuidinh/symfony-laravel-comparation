@@ -3,6 +3,7 @@
 namespace App;
 
 use App\Booking\Presentation\Http\BookingController;
+use App\Identity\Presentation\Http\AuthController;
 use App\Inventory\Presentation\Http\InventoryCsvController;
 use App\Inventory\Presentation\Http\SparePartController;
 use App\Inventory\Presentation\Http\StockController;

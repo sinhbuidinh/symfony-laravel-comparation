@@ -1,7 +1,7 @@
 <?php
 
-use App\AuthProvider;
 use App\BookingProvider;
+use App\Identity\Infrastructure\Security\AuthProvider;
 use App\InventoryProvider;
 use App\InvoiceProvider;
 use App\WorkOrderProvider;
