@@ -1,6 +1,6 @@
 <?php
 
-namespace App;
+namespace App\Invoice\Domain;
 
 enum InvoiceStatus: string
 {

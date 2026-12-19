@@ -6,6 +6,7 @@ use App\Booking\Presentation\Http\BookingController;
 use App\Inventory\Presentation\Http\InventoryCsvController;
 use App\Inventory\Presentation\Http\SparePartController;
 use App\Inventory\Presentation\Http\StockController;
+use App\Invoice\Presentation\Http\InvoiceController;
 use App\WorkOrder\Presentation\Http\WorkOrderController;
 use App\Workshop\Presentation\Http\WorkshopController;
 

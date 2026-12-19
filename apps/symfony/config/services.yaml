@@ -1,4 +1,12 @@
 services:
+  App\Pricing\Application\CalculatePrice: ~
+  App\Invoice\Application\InvoiceStore: '@App\Invoice\Infrastructure\Persistence\InvoiceRepository'
+  App\Invoice\Application\GenerateInvoice:
+    autowire: true
+  App\Invoice\Application\GetInvoice:
+    autowire: true
+  App\Invoice\Application\VoidInvoice:
+    autowire: true
   App\Inventory\Application\Contract\ImportBatchRepositoryInterface: '@App\Inventory\Infrastructure\Persistence\ImportBatchRepository'
   App\Inventory\Application\Contract\InventoryExportSource: '@App\Inventory\Infrastructure\Persistence\ImportBatchRepository'
   App\Inventory\Application\Contract\InventoryReader: '@App\Inventory\Infrastructure\Csv\CsvReader'
@@ -81,8 +89,8 @@ services:
     tags: [controller.service_arguments]
   App\HealthController:
     tags: [controller.service_arguments]
-  App\InvoiceRepository: ~
-  App\InvoiceController:
+  App\Invoice\Infrastructure\Persistence\InvoiceRepository: ~
+  App\Invoice\Presentation\Http\InvoiceController:
     autowire: true
     tags: [controller.service_arguments]
   App\Accounts: ~

@@ -4,7 +4,7 @@
 
 ## Pricing
 
-[Symfony](../../../apps/symfony/src/Pricing/) and [Laravel](../../../apps/laravel/src/Pricing/) each own a separate plain PHP implementation. InvoiceRepository::issue reads the locked order, decodes the estimate and resolves INVOICE_TAX_BPS. It passes those values to CalculatePrice before inserting the invoice and its lines in the same transaction. Laravel resolves the repository through its container. Symfony registers it explicitly. The constructor default also supports direct repository tests. No route, permission, provider, CLI or SQL changes were needed.
+[Symfony](../../../apps/symfony/src/Pricing/) and [Laravel](../../../apps/laravel/src/Pricing/) each own a separate plain PHP implementation. GenerateInvoice calls CalculatePrice once inside the invoice transaction. See [Invoice](#invoice) for wiring and persistence.
 
 CalculatePrice converts promotion strings to PromotionCode. PricingEngine validates integer units and quantities before multiplication, checks cumulative subtotals with Money and returns ordered snapshots. WorkOrder and Invoice use Pricing's public LineKind values. App\Money remains shared. Fractional cents and quantities now fail validation instead of relying on PHP coercion. WorkOrder already requires integers.
 
@@ -29,4 +29,25 @@ Phases 6 and 7 passed in both apps. The baseline and final working tree passed `
 
 ## Invoice
 
-No Pricing blockers remain. Start [Invoice phase 1](../../implementation/architecture/invoice/README.md) with the existing persistence fixtures.
+Both [Symfony](../../../apps/symfony/src/Invoice/) and [Laravel](../../../apps/laravel/src/Invoice/) completed [phases 1 through 7](../../implementation/architecture/invoice/README.md) in the working tree based on 75f26e9.
+
+Phase 1 traced POST /api/work-orders/{id}/invoice (201), GET /api/invoices/{id} (200) and POST /api/invoices/{id}/void (200). Admins and managers can use all three. Receptionists can issue and read. Writes use the authenticated staff ID. Both baseline suites passed 35 tests and 594 assertions each.
+
+Phase 2 moved InvoiceStatus, its WorkOrder import the controller and the repository. Both ApiAction enums point to the new controller. Symfony needed a test cache refresh after the move (docker compose exec -T -e APP_ENV=test symfony php bin/console cache:clear). Both apps passed vendor/bin/phpunit tests/InvoiceTest.php after the move and again after phases 3 through 5 together (2 tests, 22 assertions each). Shared Input already handled validation. Promotion and reason checks follow the unpaid check to preserve error precedence.
+
+Laravel binds InvoiceStore in InvoiceProvider. Symfony explicitly registers the alias, use cases and CalculatePrice. GenerateInvoice resolves INVOICE_TAX_BPS (default 1000). VoidInvoice and GetInvoice read stored discounts and lines ordered by ID. See the [transaction boundary](../../implementation/architecture/invoice/README.md#transaction-boundary) for the cross-module SQL exception. No CLI caller or schema change was needed.
+
+### Invoice verification
+
+Phases 6 and 7 used the InvoiceTest files linked above and plain PHP [Symfony](../../../apps/symfony/tests/InvoiceLifecycleTest.php) and [Laravel](../../../apps/laravel/tests/InvoiceLifecycleTest.php) lifecycle tests.
+
+| ID | Test and fixture | Symfony | Laravel |
+|---|---|---|---|
+| 04I-01 | test_invoice_snapshot issues Fit and two Belts for a member with SAVE5. Subtotal 200, discounts 20 and 9, tax 17, total 188. | Pass | Pass |
+| 04I-02 | test_invoice_order_guards_and_duplicate_race rejects draft and paid orders with 409 and zero rows. test_paid_order_is_ineligible isolates the paid rule. | Pass | Pass |
+| 04I-03 | test_invoice_order_guards_and_duplicate_race observes two PostgreSQL lock waiters, then one 201, one 409 and one invoice. | Pass | Pass |
+| 04I-04 | test_invoice_snapshot fails the second item with a null description. The header rolls back and a retry succeeds. | Pass | Pass |
+| 04I-05 | test_invoice_snapshot changes description, quantity and price. GET returns the original snapshot. | Pass | Pass |
+| 04I-06 | test_invoice_snapshot checks missing reason, receptionist denial, admin audit fields, unchanged lines and repeat conflict. test_void_is_final isolates the status guard. | Pass | Pass |
+
+test_invoice_error_responses covers malformed input and missing records. Baseline and final checks ran sh scripts/test-symfony.sh, sh scripts/test-laravel.sh and sh scripts/contract-tests.sh. Each final suite passed 38 tests and 614 assertions. All four health probes passed. No remaining blockers. Continue with [Identity](../../implementation/architecture/identity/README.md).

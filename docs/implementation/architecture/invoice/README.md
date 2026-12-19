@@ -1,29 +1,20 @@
-# Invoice migration plan
+# Invoice migration
 
-**Planned · Step 6 of 9.** Follow [Pricing](../pricing/README.md) in the [migration order](../../architecture-apply.md#4-migrate-the-remaining-business-capabilities). Begin with phase 1 when this step is reached.
-
-InvoiceRepository::write currently selects generation or voiding with a boolean. It locks the work order and related profile data and calls Pricing through CalculatePrice. Start with test_invoice_snapshot and test_invoice_error_responses. Record persistence evidence under Invoice in the shared comparison.
-
-## Instructions for contributors and AI agents
-
-1. Read the [requirements](../../../requirements/04-pricing-invoice.md), [module rules](../../../architecture/modules.md) and [comparison](../../../architecture/comparisons/04-pricing-invoice.md). Check the working tree and existing evidence before editing.
-2. Resume at the first unchecked phase. Finish both frameworks before advancing. If one is complete, verify its evidence and work on the other. Keep PHP implementations separate.
-3. Move files and update namespaces, imports, registrations, class strings and fixtures together. Verify wiring before extracting behavior. Preserve public contracts, permissions, database guarantees and framework versions. Record discrepancies with requirements separately.
-4. Run the checks below and record results for both apps before checking a phase. On failure, isolate the change and leave the phase open with a reproducible next action.
+**Complete | Step 6 of 9.** See the [verification results](../../../architecture/comparisons/04-pricing-invoice.md#invoice) and [migration checklist](../../architecture-apply.md). Continue with [Identity](../identity/README.md).
 
 ## Execution order
 
-- [ ] **1. Map generation, detail and void routes.** Capture actor checks, response fields, conflicts and ordered invoice items. Verify the Pricing contract before changing persistence.
-- [ ] **2. Move InvoiceStatus with its consumers. Keep using Pricing's public LineKind.** Separate actor, promotion and reason parsing from lifecycle rules. Replace borrowed WorkOrderWorkflow validation helpers without changing errors.
-- [ ] **3. Extract GenerateInvoice.** Lock the work order, check unpaid status and collect a consistent estimate, customer, membership and insurance snapshot. Resolve INVOICE_TAX_BPS outside Domain and call Pricing once.
-- [ ] **4. Extract VoidInvoice and GetInvoice.** Require an issued invoice and a reason for voiding. Read stored discounts and ordered lines without recalculation.
-- [ ] **5. Keep header and items in one transaction.** Retain work-order locking, shared locks on profile data and duplicate protection. Document the consistency requirement for any remaining cross-module joins.
-- [ ] **6. Verify the scenarios below.** Cover successful and rejected paths in both apps. Use plain PHP for isolated rules and real PostgreSQL sessions for database guarantees.
-- [ ] **7. Close the migration.** Remove superseded entry points once callers have moved. Check stale references, record exceptions and link evidence from the parent checklist. Continue with [Identity](../identity/README.md).
+- [x] **1. Map generation, detail and void routes.** Capture actor checks, response fields, conflicts and ordered invoice items. Verify the Pricing contract before changing persistence.
+- [x] **2. Move InvoiceStatus with its consumers. Keep using Pricing's public LineKind.** Separate actor, promotion and reason parsing from lifecycle rules. Replace borrowed WorkOrderWorkflow validation helpers without changing errors.
+- [x] **3. Extract GenerateInvoice.** Lock the work order, check unpaid status and collect a consistent estimate, customer, membership and insurance snapshot. Resolve INVOICE_TAX_BPS outside Domain and call Pricing once.
+- [x] **4. Extract VoidInvoice and GetInvoice.** Require an issued invoice and a reason for voiding. Read stored discounts and ordered lines without recalculation.
+- [x] **5. Keep header and items in one transaction.** Retain work-order locking, shared locks on profile data and duplicate protection. Document the consistency requirement for any remaining cross-module joins.
+- [x] **6. Verify the scenarios below.** Cover successful and rejected paths in both apps. Use plain PHP for isolated rules and real PostgreSQL sessions for database guarantees.
+- [x] **7. Close the migration.** Remove superseded entry points once callers have moved. Check stale references, record exceptions and link evidence from the parent checklist. Continue with [Identity](../identity/README.md).
 
-## Proposed code ownership
+## Code ownership
 
-Review the current [Laravel](../../../../apps/laravel/src/) and [Symfony](../../../../apps/symfony/src/) sources. Use `src/Invoice/` in each application. The names below are proposals. Keep simple operations small and introduce contracts only where callers need isolation.
+Each application owns its [Laravel](../../../../apps/laravel/src/Invoice/) or [Symfony](../../../../apps/symfony/src/Invoice/) implementation.
 
 | Location | Responsibility |
 |---|---|
@@ -32,9 +23,15 @@ Review the current [Laravel](../../../../apps/laravel/src/) and [Symfony](../../
 | Infrastructure/Persistence | InvoiceRepository reads locked source data and persists invoice headers, audit fields and items. |
 | Presentation/Http | InvoiceController parses inputs and maps results to the existing responses. |
 
+## Transaction boundary
+
+InvoiceStore runs each write on one connection. InvoiceRepository locks the WorkOrder row for update before checking payment and holds shared locks on the Workshop vehicle and customer until commit. The join keeps ownership and membership consistent with the estimate and insurance used for Pricing. Independent reads on separate connections would release those guarantees. Invoice only reads the other modules' tables.
+
+The unique work order key prevents a second invoice even after voiding. A conditional update checks issued status again because another transaction may have voided the invoice while this request waited for the order lock.
+
 ## Acceptance scenarios
 
-Start with [Laravel InvoiceTest](../../../../apps/laravel/tests/InvoiceTest.php) and [Symfony InvoiceTest](../../../../apps/symfony/tests/InvoiceTest.php). These scenarios describe verification work. Record actual test names and outcomes in the comparison.
+Start with [Laravel InvoiceTest](../../../../apps/laravel/tests/InvoiceTest.php) and [Symfony InvoiceTest](../../../../apps/symfony/tests/InvoiceTest.php).
 
 | ID | Exercise | Expected outcome |
 |---|---|---|
@@ -56,5 +53,3 @@ sh scripts/contract-tests.sh
 ```
 
 The contract script checks health. Use the application suites for feature behavior. Check Laravel route actions and provider bindings, Symfony routes and service registrations, and any affected CLI callers.
-
-In the [comparison](../../../architecture/comparisons/04-pricing-invoice.md), record the phase, scenario ID, framework, revision, fixture, command or test name and result. Include the last verified phase, blockers and next action for whoever resumes the work.

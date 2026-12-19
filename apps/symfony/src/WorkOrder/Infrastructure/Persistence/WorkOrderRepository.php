@@ -4,7 +4,7 @@ namespace App\WorkOrder\Infrastructure\Persistence;
 
 use App\Booking\Domain\Enum\BookingStatus;
 use App\EventType;
-use App\InvoiceStatus;
+use App\Invoice\Domain\InvoiceStatus;
 use App\WorkOrder\Application\WorkOrderStore;
 use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 use App\Workshop\Infrastructure\Persistence\ProfileLookup;

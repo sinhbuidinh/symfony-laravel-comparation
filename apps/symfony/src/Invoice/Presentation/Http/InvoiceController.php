@@ -1,46 +1,57 @@
 <?php
 
-namespace App;
+namespace App\Invoice\Presentation\Http;
 
+use App\ApiError;
+use App\Invoice\Application\GenerateInvoice;
+use App\Invoice\Application\GetInvoice;
+use App\Invoice\Application\VoidInvoice;
 use App\Shared\Input;
+use App\SqlState;
+use App\Staff;
 use DomainException;
-use Illuminate\Http\Request;
 use InvalidArgumentException;
 use PDOException;
 use Symfony\Component\HttpFoundation\JsonResponse;
+use Symfony\Component\HttpFoundation\Request;
 use UnexpectedValueException;
 
 final class InvoiceController
 {
-    public function __construct(private InvoiceRepository $repository) {}
+    public function __construct(private GetInvoice $query, private GenerateInvoice $generate, private VoidInvoice $void) {}
 
     public function detail(string $id): JsonResponse
     {
-        return $this->respond(fn () => $this->repository->get(Input::number($id)));
+        return $this->respond(fn () => $this->query->execute(Input::number($id)));
     }
 
     public function generate(Request $request, string $id): JsonResponse
     {
-        return $this->write($request, $id, false);
+        return $this->respond(function () use ($request, $id) {
+            $input = $this->input($request);
+
+            return $this->generate->execute(Input::number($id), $input->actor_id, $input->promotion ?? null);
+        }, JsonResponse::HTTP_CREATED);
     }
 
     public function voidInvoice(Request $request, string $id): JsonResponse
     {
-        return $this->write($request, $id, true);
+        return $this->respond(function () use ($request, $id) {
+            $input = $this->input($request);
+
+            return $this->void->execute(Input::number($id), $input->actor_id, $input->reason ?? null);
+        });
     }
 
-    private function write(Request $request, string $id, bool $void): JsonResponse
+    private function input(Request $request): object
     {
-        return $this->respond(function () use ($request, $id, $void) {
-            $input = json_decode($request->getContent());
-            if (! is_object($input)) {
-                throw new InvalidArgumentException('Expected a JSON object.');
-            }
+        $input = json_decode($request->getContent());
+        if (! is_object($input)) {
+            throw new InvalidArgumentException('Expected a JSON object.');
+        }
+        $input->actor_id = Input::number($request->attributes->get(Staff::REQUEST_ATTRIBUTE)['id']);
 
-            $input->actor_id = $request->attributes->get(Staff::REQUEST_ATTRIBUTE)['id'];
-
-            return $this->repository->write(Input::number($id), $input, $void);
-        }, $void ? JsonResponse::HTTP_OK : JsonResponse::HTTP_CREATED);
+        return $input;
     }
 
     private function respond(callable $action, int $status = JsonResponse::HTTP_OK): JsonResponse
