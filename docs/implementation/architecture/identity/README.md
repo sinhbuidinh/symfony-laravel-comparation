@@ -38,7 +38,7 @@ The [comparison](../../../architecture/comparisons/07-security.md#verification) 
 
 ## Reproducing verification
 
-Use the [quick start](../../../../README.md) to prepare the containers and databases. Clear the Symfony test and production caches after namespace changes.
+Use the [quick start](../../../../README.md) to prepare the containers and databases. For further moves, complete the [wiring checklist](../../architecture-apply.md#before-running-checks) before lint or tests. Clear affected Symfony caches once per batch. Use focused tests during extraction and run the full scripts once at feature completion.
 
 ```sh
 docker compose exec -T -e APP_ENV=test symfony php bin/console cache:clear

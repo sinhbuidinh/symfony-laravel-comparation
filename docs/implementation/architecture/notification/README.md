@@ -8,8 +8,8 @@ NotificationWorker combines reminder scheduling, claiming, publication, consumpt
 
 1. Read the [requirements](../../../requirements/06-notification.md), [module rules](../../../architecture/modules.md) and [comparison](../../../architecture/comparisons/06-notification.md). Check the working tree and existing evidence before editing.
 2. Resume at the first unchecked phase. Finish both frameworks before advancing. If one is complete, verify its evidence and work on the other. Keep PHP implementations separate.
-3. Move files and update namespaces, imports, registrations, class strings and fixtures together. Verify wiring before extracting behavior. Preserve public contracts, permissions, database guarantees and framework versions. Record discrepancies with requirements separately.
-4. Run the checks below and record results for both apps before checking a phase. On failure, isolate the change and leave the phase open with a reproducible next action.
+3. **Before lint, tests or framework commands**, complete the [wiring checklist](../../architecture-apply.md#before-running-checks) in both apps. Update namespaces, controllers, imports, tests, fixtures, providers, routes, service registrations and CLI callers together. Refresh affected Symfony caches after the move. Preserve public contracts, permissions, database guarantees and framework versions. Record discrepancies with requirements separately.
+4. Record focused checks for each changed behavior in both apps. Run the full scripts once at feature completion. On failure, isolate the change and leave the phase open with a reproducible next action.
 
 ## Execution order
 
@@ -47,7 +47,7 @@ Start with [Laravel NotificationTest](../../../../apps/laravel/tests/Notificatio
 
 ## Verification and handoff
 
-Follow the [quick start](../../../../README.md) if needed. From the repository root in Bash, run the baseline and repeat after each phase.
+Follow the [quick start](../../../../README.md) if needed. Complete the [wiring checklist](../../architecture-apply.md#before-running-checks) before verification. Use focused checks during the migration and run the full scripts once at feature completion from the repository root in Bash.
 
 ```sh
 sh scripts/test-symfony.sh

@@ -37,7 +37,7 @@ See [Laravel PricingTest](../../../../apps/laravel/tests/PricingTest.php) and [S
 
 ## Verification and handoff
 
-Follow the [quick start](../../../../README.md) if needed. From the repository root in Bash, run the baseline and repeat after each phase.
+Follow the [quick start](../../../../README.md) if needed. Complete the [wiring checklist](../../architecture-apply.md#before-running-checks) before verification. Use focused checks during the migration and run the full scripts once at feature completion from the repository root in Bash.
 
 ```sh
 sh scripts/test-symfony.sh

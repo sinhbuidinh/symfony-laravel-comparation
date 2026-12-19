@@ -8,8 +8,8 @@ For contributors and AI agents working on the [architecture checklist](../../arc
 
 1. Read [Inventory requirements](../../../requirements/05-inventory.md), [module boundaries](../../../architecture/modules.md) and the [Inventory comparison](../../../architecture/comparisons/05-inventory.md). Check the current code and working tree before editing.
 2. Start at the first unchecked phase. If one framework is already complete, verify its evidence and finish the other. Keep separate PHP implementations and use the same acceptance scenarios.
-3. Within each phase, move files and update wiring first. Run checks before extracting rules or changing dependencies. Keep each intermediate change runnable. Preserve routes, permissions, payloads, errors, SQL semantics and framework versions.
-4. Run the verification commands below. Record each framework's results in the Inventory comparison. Check a phase only when both implementations meet its exit criteria. If a check fails, isolate the failure and record the blocker and next action.
+3. Within each phase, move files and update wiring first. Follow the [wiring checklist](../../architecture-apply.md#before-running-checks) before extracting rules or changing dependencies. Keep each intermediate change runnable. Preserve routes, permissions, payloads, errors, SQL semantics and framework versions.
+4. Use focused checks for the current change. Record each framework's results in the Inventory comparison. Check a phase only when both implementations meet its exit criteria. If a check fails, isolate the failure and record the blocker and next action.
 5. When resuming, use the recorded results to avoid repeating completed work. Report the last verified phase, remaining risks and next unchecked task. Keep behavior changes outside this migration and document any requirement gaps separately.
 
 ## Execution order
@@ -76,7 +76,7 @@ Use [Laravel InventoryTest](../../../../apps/laravel/tests/InventoryTest.php) an
 
 ## Verification and handoff
 
-From the repository root in Bash, follow the [quick start](../../../../README.md) if the stack is not running. Run these checks at baseline and after each phase.
+Follow the [quick start](../../../../README.md) if needed. Complete the [wiring checklist](../../architecture-apply.md#before-running-checks) before verification. Use focused checks during the migration and run the full scripts once at feature completion from the repository root in Bash.
 
 ```sh
 sh scripts/test-symfony.sh
