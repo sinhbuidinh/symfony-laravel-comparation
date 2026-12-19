@@ -2,7 +2,7 @@
 
 **Planned · Step 6 of 9.** Follow [Pricing](../pricing/README.md) in the [migration order](../../architecture-apply.md#4-migrate-the-remaining-business-capabilities). Begin with phase 1 when this step is reached.
 
-InvoiceRepository::write currently selects generation or voiding with a boolean. It locks the work order and related profile data and calls PricingEngine directly. Start with test_invoice_snapshot and test_invoice_error_responses. Record persistence evidence under Invoice in the shared comparison.
+InvoiceRepository::write currently selects generation or voiding with a boolean. It locks the work order and related profile data and calls Pricing through CalculatePrice. Start with test_invoice_snapshot and test_invoice_error_responses. Record persistence evidence under Invoice in the shared comparison.
 
 ## Instructions for contributors and AI agents
 
@@ -14,7 +14,7 @@ InvoiceRepository::write currently selects generation or voiding with a boolean.
 ## Execution order
 
 - [ ] **1. Map generation, detail and void routes.** Capture actor checks, response fields, conflicts and ordered invoice items. Verify the Pricing contract before changing persistence.
-- [ ] **2. Move InvoiceStatus and LineKind with their consumers.** Separate actor, promotion and reason parsing from lifecycle rules. Replace borrowed WorkOrderWorkflow validation helpers without changing errors.
+- [ ] **2. Move InvoiceStatus with its consumers. Keep using Pricing's public LineKind.** Separate actor, promotion and reason parsing from lifecycle rules. Replace borrowed WorkOrderWorkflow validation helpers without changing errors.
 - [ ] **3. Extract GenerateInvoice.** Lock the work order, check unpaid status and collect a consistent estimate, customer, membership and insurance snapshot. Resolve INVOICE_TAX_BPS outside Domain and call Pricing once.
 - [ ] **4. Extract VoidInvoice and GetInvoice.** Require an issued invoice and a reason for voiding. Read stored discounts and ordered lines without recalculation.
 - [ ] **5. Keep header and items in one transaction.** Retain work-order locking, shared locks on profile data and duplicate protection. Document the consistency requirement for any remaining cross-module joins.
@@ -27,7 +27,7 @@ Review the current [Laravel](../../../../apps/laravel/src/) and [Symfony](../../
 
 | Location | Responsibility |
 |---|---|
-| Domain | InvoiceStatus, LineKind and lifecycle rules guard issuance and voiding. |
+| Domain | InvoiceStatus and lifecycle rules guard issuance and voiding. |
 | Application | GenerateInvoice, VoidInvoice and GetInvoice consume the public Pricing operation and snapshot data. |
 | Infrastructure/Persistence | InvoiceRepository reads locked source data and persists invoice headers, audit fields and items. |
 | Presentation/Http | InvoiceController parses inputs and maps results to the existing responses. |

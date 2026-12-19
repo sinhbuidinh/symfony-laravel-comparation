@@ -11,8 +11,8 @@
 | Booking | Reservations, availability and overlap rules | Booking, BookingStatus, BookingRepositoryInterface |
 | WorkOrder | Assignment, repair transitions and history | WorkOrderWorkflow, WorkOrderRepository |
 | Inventory | Parts, SKU rules, stock movements, CSV batches and reports | [ChangeStock, StockQuery and StockOperation](comparisons/05-inventory.md), [Inventory CSV use cases](comparisons/08-import-export.md) |
-| Pricing | Price calculation, discount policies and strategy selection | PricingEngine, PricingContext, PricingStrategyInterface |
-| Invoice | Invoice lifecycle, lines and persisted totals | InvoiceRepository, InvoiceStatus, LineKind |
+| Pricing | Price calculation, discount policies and strategy selection | CalculatePrice, PricingEngine, PricingContext, PricingStrategyInterface, LineKind |
+| Invoice | Invoice lifecycle, lines and persisted totals | InvoiceRepository, InvoiceStatus |
 | Notification | Outbox delivery, retry and worker processing | NotificationWorker, NotificationCommand |
 | Shared | Stable concepts with identical semantics across modules | Money, pagination and HTTP error mapping in their respective layers |
 

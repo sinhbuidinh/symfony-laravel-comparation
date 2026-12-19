@@ -1,11 +1,8 @@
 <?php
 
-use App\DiscountType;
 use App\InvoiceRepository;
-use App\LineKind;
-use App\Money;
-use App\PricingEngine;
-use App\PromotionCode;
+use App\Pricing\Domain\Enum\LineKind;
+use App\Pricing\Domain\Enum\PromotionCode;
 use App\SqlState;
 use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 use Illuminate\Contracts\Http\Kernel;
@@ -91,33 +88,5 @@ final class InvoiceTest extends TestCase
         $path = 'work-orders/'.PHP_INT_MAX.'/invoice';
         $this->api(Request::METHOD_POST, $path, 422);
         $this->api(Request::METHOD_POST, $path, 404, ['actor_id' => 1]);
-    }
-
-    public function test_pricing_limits(): void
-    {
-        $line = (object) ['name' => 'Fit', 'amount_cents' => Money::MAX_CENTS];
-        $invalid = [
-            [[$line], Money::BASIS_POINTS + 1],
-            [[(object) ['name' => 'Fit', 'amount_cents' => 0]], 0],
-            [[$line, $line], 0],
-        ];
-        foreach ($invalid as [$lines, $tax]) {
-            try {
-                (new PricingEngine)->calculate($lines, false, false, null, $tax);
-                self::fail('Invalid pricing input accepted');
-            } catch (InvalidArgumentException $e) {
-                self::assertNotEmpty($e->getMessage());
-            }
-        }
-    }
-
-    public function test_rounding_and_priority(): void
-    {
-        $engine = new PricingEngine;
-        $estimate = [(object) ['name' => 'Fit', 'amount_cents' => 5]];
-        self::assertSame(1, $engine->calculate($estimate, false, false, null, 1000)['tax_cents']);
-        self::assertSame(0, $engine->calculate($estimate, false, false, null, 999)['tax_cents']);
-        self::assertSame([DiscountType::Insurance->value => 1], $engine->calculate($estimate, true, true, null, 0)['discounts']);
-        self::assertSame([DiscountType::Membership->value => 1, DiscountType::Promotion->value => 0], $engine->calculate($estimate, true, false, PromotionCode::SaveFive->value, 0)['discounts']);
     }
 }

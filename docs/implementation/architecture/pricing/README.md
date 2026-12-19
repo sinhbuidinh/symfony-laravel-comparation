@@ -1,39 +1,30 @@
-# Pricing migration plan
+# Pricing migration
 
-**Planned · Step 5 of 9.** Follow [Workshop](../workshop/README.md) in the [migration order](../../architecture-apply.md#4-migrate-the-remaining-business-capabilities). Begin with phase 1 when this step is reached.
-
-PricingEngine calculates labor, parts, discounts and tax for InvoiceRepository. Start with test_pricing_limits and test_rounding_and_priority. Pricing and Invoice share one comparison. Record calculation evidence under Pricing.
-
-## Instructions for contributors and AI agents
-
-1. Read the [requirements](../../../requirements/04-pricing-invoice.md), [module rules](../../../architecture/modules.md) and [comparison](../../../architecture/comparisons/04-pricing-invoice.md). Check the working tree and existing evidence before editing.
-2. Resume at the first unchecked phase. Finish both frameworks before advancing. If one is complete, verify its evidence and work on the other. Keep PHP implementations separate.
-3. Move files and update namespaces, imports, registrations, class strings and fixtures together. Verify wiring before extracting behavior. Preserve public contracts, permissions, database guarantees and framework versions. Record discrepancies with requirements separately.
-4. Run the checks below and record results for both apps before checking a phase. On failure, isolate the change and leave the phase open with a reproducible next action.
+**Complete | Step 5 of 9.** See the [verification results](../../../architecture/comparisons/04-pricing-invoice.md#verification) and [migration checklist](../../architecture-apply.md). Continue with [Invoice](../invoice/README.md).
 
 ## Execution order
 
-- [ ] **1. Capture representative estimates and exact output arrays, including discount keys, line order, totals and rejected combinations.** Trace the invoice caller.
-- [ ] **2. Move PricingContext, DiscountType, PromotionCode and the strategy interface together.** Agree on a public line-kind value with Invoice so Pricing never imports invoice persistence.
-- [ ] **3. Move Standard, Membership, Insurance and Promotion strategies.** Keep the existing selection order and apply each eligible discount to the remaining balance.
-- [ ] **4. Extract the public calculation operation.** Validate quantities, line amounts, overflow limits and tax basis points. Keep configuration reads, HTTP and SQL outside the calculation.
-- [ ] **5. Route the existing invoice caller through the public pricing operation.** Compare complete results against the original fixtures before moving invoice generation.
-- [ ] **6. Verify the scenarios below.** Cover successful and rejected paths in both apps. Use plain PHP for isolated rules and real PostgreSQL sessions for database guarantees.
-- [ ] **7. Close the migration.** Remove superseded entry points once callers have moved. Check stale references, record exceptions and link evidence from the parent checklist. Continue with [Invoice](../invoice/README.md).
+- [x] **1. Capture representative estimates and exact output arrays, including discount keys, line order, totals and rejected combinations.** Trace the invoice caller.
+- [x] **2. Move PricingContext, DiscountType, PromotionCode and the strategy interface together.** Agree on a public line-kind value with Invoice so Pricing never imports invoice persistence.
+- [x] **3. Move Standard, Membership, Insurance and Promotion strategies.** Keep the existing selection order and apply each eligible discount to the remaining balance.
+- [x] **4. Extract the public calculation operation.** Validate quantities, line amounts, overflow limits and tax basis points. Keep configuration reads, HTTP and SQL outside the calculation.
+- [x] **5. Route the existing invoice caller through the public pricing operation.** Compare complete results against the original fixtures before moving invoice generation.
+- [x] **6. Verify the scenarios below.** Cover successful and rejected paths in both apps. Use plain PHP for isolated rules and real PostgreSQL sessions for database guarantees.
+- [x] **7. Close the migration.** Remove superseded entry points once callers have moved. Check stale references, record exceptions and link evidence from the parent checklist. Continue with [Invoice](../invoice/README.md).
 
-## Proposed code ownership
+## Code ownership
 
-Review the current [Laravel](../../../../apps/laravel/src/) and [Symfony](../../../../apps/symfony/src/) sources. Use `src/Pricing/` in each application. The names below are proposals. Keep simple operations small and introduce contracts only where callers need isolation.
+[Laravel](../../../../apps/laravel/src/Pricing/) and [Symfony](../../../../apps/symfony/src/Pricing/) publish CalculatePrice and the LineKind enum. WorkOrder uses LineKind when validating estimates.
 
 | Location | Responsibility |
 |---|---|
 | Domain/Strategy | PricingStrategyInterface and the four existing strategies implement supports and calculate. |
 | Domain | PricingEngine and PricingContext own selection, eligibility and integer arithmetic. Use the existing Money rules. |
-| Application | A public calculation operation accepts validated estimate inputs and returns totals and line snapshots for Invoice. |
+| Application | CalculatePrice accepts validated estimate inputs and returns totals and line snapshots for Invoice. |
 
 ## Acceptance scenarios
 
-Start with [Laravel InvoiceTest](../../../../apps/laravel/tests/InvoiceTest.php) and [Symfony InvoiceTest](../../../../apps/symfony/tests/InvoiceTest.php). These scenarios describe verification work. Record actual test names and outcomes in the comparison.
+See [Laravel PricingTest](../../../../apps/laravel/tests/PricingTest.php) and [Symfony PricingTest](../../../../apps/symfony/tests/PricingTest.php) for calculation fixtures. InvoiceTest covers persistence in both apps.
 
 | ID | Exercise | Expected outcome |
 |---|---|---|
@@ -55,5 +46,3 @@ sh scripts/contract-tests.sh
 ```
 
 The contract script checks health. Use the application suites for feature behavior. Check Laravel route actions and provider bindings, Symfony routes and service registrations, and any affected CLI callers.
-
-In the [comparison](../../../architecture/comparisons/04-pricing-invoice.md), record the phase, scenario ID, framework, revision, fixture, command or test name and result. Include the last verified phase, blockers and next action for whoever resumes the work.

@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Pricing\Application\CalculatePrice;
 use App\Shared\Input;
 use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 use DomainException;
@@ -16,7 +17,7 @@ final class InvoiceRepository
 
     private PDO $db;
 
-    public function __construct()
+    public function __construct(private readonly CalculatePrice $pricing = new CalculatePrice)
     {
         $this->db = DB::connection()->getPdo();
     }
@@ -80,7 +81,7 @@ final class InvoiceRepository
         if ($tax === false || $tax < 0 || $tax > Money::BASIS_POINTS) {
             throw new \RuntimeException('Invalid INVOICE_TAX_BPS.');
         }
-        $price = (new PricingEngine)->calculate(json_decode($order['estimate'], flags: JSON_THROW_ON_ERROR),
+        $price = $this->pricing->calculate(json_decode($order['estimate'], flags: JSON_THROW_ON_ERROR),
             $order['is_member'], $order['insured'], $promotion, $tax);
         $id = $this->rows('INSERT INTO invoices (work_order_id, customer_id, issued_by, promotion, labor_cents, parts_cents,
             subtotal_cents, discount_cents, discounts, tax_bps, tax_cents, total_cents)

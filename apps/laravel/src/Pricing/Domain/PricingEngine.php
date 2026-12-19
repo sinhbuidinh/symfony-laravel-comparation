@@ -1,12 +1,20 @@
 <?php
 
-namespace App;
+namespace App\Pricing\Domain;
 
+use App\Money;
+use App\Pricing\Domain\Enum\DiscountType;
+use App\Pricing\Domain\Enum\LineKind;
+use App\Pricing\Domain\Enum\PromotionCode;
+use App\Pricing\Domain\Strategy\InsurancePricingStrategy;
+use App\Pricing\Domain\Strategy\MembershipPricingStrategy;
+use App\Pricing\Domain\Strategy\PromotionPricingStrategy;
+use App\Pricing\Domain\Strategy\StandardPricingStrategy;
 use InvalidArgumentException;
 
 final class PricingEngine
 {
-    public function calculate(array $estimate, bool $member, bool $insured, ?string $promotion, int $taxBps): array
+    public function calculate(array $estimate, bool $member, bool $insured, ?PromotionCode $promotion, int $taxBps): array
     {
         if (! $estimate || $taxBps < 0 || $taxBps > Money::BASIS_POINTS) {
             throw new InvalidArgumentException('Invalid estimate or tax rate.');
@@ -16,18 +24,25 @@ final class PricingEngine
         foreach ($estimate as $item) {
             $quantity = $item->quantity ?? 1;
             $kind = $item->kind ?? LineKind::Labor->value;
-            if (! is_string($kind) || ! LineKind::tryFrom($kind) || $quantity < 1 || $item->amount_cents < 1 || $item->amount_cents > intdiv(Money::MAX_CENTS, $quantity)) {
+            $kind = is_string($kind) ? LineKind::tryFrom($kind) : null;
+            $unit = $item->amount_cents ?? null;
+            if ($kind === null || ! is_int($quantity) || $quantity < 1
+                || ! is_int($unit) || $unit < 1 || $unit > intdiv(Money::MAX_CENTS, $quantity)) {
                 throw new InvalidArgumentException('Invalid invoice line.');
             }
-            $amount = $quantity * $item->amount_cents;
-            $totals[$kind] += $amount;
+            $amount = $quantity * $unit;
+            $totals[$kind->value] += $amount;
             $subtotal = new Money($totals[LineKind::Labor->value] + $totals[LineKind::Part->value]);
-            $lines[] = [$kind, $item->name, $quantity, $item->amount_cents, $amount];
+            $lines[] = [$kind->value, $item->name, $quantity, $unit, $amount];
         }
         $balance = $subtotal;
         $discounts = [];
-        foreach ([DiscountType::Standard->value => new StandardPricingStrategy, DiscountType::Membership->value => new MembershipPricingStrategy,
-            DiscountType::Insurance->value => new InsurancePricingStrategy, DiscountType::Promotion->value => new PromotionPricingStrategy] as $name => $strategy) {
+        foreach ([
+            DiscountType::Standard->value => new StandardPricingStrategy,
+            DiscountType::Membership->value => new MembershipPricingStrategy,
+            DiscountType::Insurance->value => new InsurancePricingStrategy,
+            DiscountType::Promotion->value => new PromotionPricingStrategy,
+        ] as $name => $strategy) {
             $context = new PricingContext($balance, $member, $insured, $promotion);
             if ($strategy->supports($context)) {
                 $discount = $strategy->calculate($context);

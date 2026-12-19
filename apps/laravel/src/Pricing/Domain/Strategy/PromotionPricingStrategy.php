@@ -1,6 +1,10 @@
 <?php
 
-namespace App;
+namespace App\Pricing\Domain\Strategy;
+
+use App\Money;
+use App\Pricing\Domain\Enum\PromotionCode;
+use App\Pricing\Domain\PricingContext;
 
 final class PromotionPricingStrategy implements PricingStrategyInterface
 {
@@ -8,7 +12,7 @@ final class PromotionPricingStrategy implements PricingStrategyInterface
 
     public function supports(PricingContext $context): bool
     {
-        return ! $context->insured && $context->promotion === PromotionCode::SaveFive->value;
+        return ! $context->insured && $context->promotion === PromotionCode::SaveFive;
     }
 
     public function calculate(PricingContext $context): Money

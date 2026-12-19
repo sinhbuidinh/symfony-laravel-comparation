@@ -1,6 +1,9 @@
 <?php
 
-namespace App;
+namespace App\Pricing\Domain\Strategy;
+
+use App\Money;
+use App\Pricing\Domain\PricingContext;
 
 final class InsurancePricingStrategy implements PricingStrategyInterface
 {

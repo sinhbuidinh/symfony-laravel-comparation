@@ -1,6 +1,9 @@
 <?php
 
-namespace App;
+namespace App\Pricing\Domain;
+
+use App\Money;
+use App\Pricing\Domain\Enum\PromotionCode;
 
 final readonly class PricingContext
 {
@@ -8,6 +11,6 @@ final readonly class PricingContext
         public Money $balance,
         public bool $member,
         public bool $insured,
-        public ?string $promotion,
+        public ?PromotionCode $promotion,
     ) {}
 }

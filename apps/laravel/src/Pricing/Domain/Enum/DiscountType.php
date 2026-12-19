@@ -1,6 +1,6 @@
 <?php
 
-namespace App;
+namespace App\Pricing\Domain\Enum;
 
 enum DiscountType: string
 {
