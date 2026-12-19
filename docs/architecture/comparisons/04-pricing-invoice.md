@@ -6,7 +6,7 @@
 
 [Symfony](../../../apps/symfony/src/Pricing/) and [Laravel](../../../apps/laravel/src/Pricing/) each own a separate plain PHP implementation. GenerateInvoice calls CalculatePrice once inside the invoice transaction. See [Invoice](#invoice) for wiring and persistence.
 
-CalculatePrice converts promotion strings to PromotionCode. PricingEngine validates integer units and quantities before multiplication, checks cumulative subtotals with Money and returns ordered snapshots. WorkOrder and Invoice use Pricing's public LineKind values. App\Money remains shared. Fractional cents and quantities now fail validation instead of relying on PHP coercion. WorkOrder already requires integers.
+CalculatePrice converts promotion strings to PromotionCode. PricingEngine validates integer units and quantities before multiplication, checks cumulative subtotals with Money and returns ordered snapshots. WorkOrder and Invoice use Pricing's public LineKind values. App\Shared\Domain\Money supplies the common limits and rounding rules. Fractional cents and quantities now fail validation instead of relying on PHP coercion. WorkOrder already requires integers.
 
 Standard returns zero when no discount applies. Insurance gives 20% and excludes membership and promotions. Otherwise membership takes 10% before SAVE5 takes 5% of the remainder. Each percentage rounds half up to cents. Tax uses the discounted balance at 0 through 10,000 basis points.
 

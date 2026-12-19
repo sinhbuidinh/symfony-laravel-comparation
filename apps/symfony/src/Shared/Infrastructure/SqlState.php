@@ -1,6 +1,6 @@
 <?php
 
-namespace App;
+namespace App\Shared\Infrastructure;
 
 enum SqlState: string
 {

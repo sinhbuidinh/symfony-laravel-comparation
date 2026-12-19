@@ -1,6 +1,6 @@
 # ADR-007 — Organize both applications by business module
 
-- Status — Accepted as the target for future work. Migration started with [Inventory CSV](../comparisons/08-import-export.md) in both apps.
+- Status — Accepted. Both apps use business modules and [layered Shared classes](../comparisons/00-foundation.md#foundation-migration). Framework wiring and public health checks remain local. Dependency review remains manual.
 - Date — 2026-12-18
 - Implementation — [Migration plan and completion checklist](../../implementation/architecture-apply.md)
 

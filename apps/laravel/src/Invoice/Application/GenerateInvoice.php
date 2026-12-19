@@ -3,9 +3,9 @@
 namespace App\Invoice\Application;
 
 use App\Invoice\Domain\InvoiceLifecycle;
-use App\Money;
 use App\Pricing\Application\CalculatePrice;
-use App\Shared\Input;
+use App\Shared\Domain\Input;
+use App\Shared\Domain\Money;
 use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 
 final readonly class GenerateInvoice

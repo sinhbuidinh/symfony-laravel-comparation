@@ -1,6 +1,6 @@
 # Shared and bootstrap migration plan
 
-**Planned · Step 9 of 9.** Follow [Notification](../notification/README.md) in the [migration order](../../architecture-apply.md#4-migrate-the-remaining-business-capabilities). Begin with phase 1 when this step is reached.
+**Complete · Step 9 of 9.** Both apps passed [foundation verification](../../../architecture/comparisons/00-foundation.md#foundation-migration). See the [migration checklist](../../architecture-apply.md#5-verification-and-completion) for the final review.
 
 Review the remaining root classes after the business modules have moved. Shared may contain only semantics used identically across features. Framework bootstrap stays local to each app. Use the [database baseline](../../../architecture/database-baseline.md) when checking connection ownership.
 
@@ -13,22 +13,22 @@ Review the remaining root classes after the business modules have moved. Shared 
 
 ## Execution order
 
-- [ ] **1. Inventory remaining root classes, class strings, scripts, providers, routes and test fixtures.** List each consumer and decide whether a feature, Shared or framework bootstrap owns the behavior.
-- [ ] **2. Review Money with Pricing and Invoice.** Preserve integer cents, limits and percentage rounding. Keep it with its owner if the semantics differ. Review Pagination defaults and limits across query callers.
-- [ ] **3. Separate ApiError response formatting from domain rules and keep SqlState database-specific.** Verify the same exception-to-response mappings after every move.
-- [ ] **4. Review HealthController and HealthStatus.** Keep liveness independent of dependencies and verify PostgreSQL and Redis readiness. Preserve the Laravel facade and Symfony connection behavior.
-- [ ] **5. Audit ApiAction, Laravel bootstrap files, Symfony Kernel, routes, services and security configuration.** Exercise all shared scripts in both containers. Check root exceptions and evaluate dependency checks such as Deptrac.
-- [ ] **6. Verify the scenarios below.** Cover successful and rejected paths in both apps. Use plain PHP for isolated rules and real PostgreSQL sessions for database guarantees.
-- [ ] **7. Close the migration.** Remove superseded entry points once callers have moved. Check stale references, record exceptions and link evidence from the parent checklist. Complete the [final architecture review](../../architecture-apply.md#5-verification-and-completion) and update the roadmap and ADR.
+- [x] **1. Inventory remaining root classes, class strings, scripts, providers, routes and test fixtures.** List each consumer and decide whether a feature, Shared or framework bootstrap owns the behavior.
+- [x] **2. Review Money with Pricing and Invoice.** Preserve integer cents, limits and percentage rounding. Keep it with its owner if the semantics differ. Review Pagination defaults and limits across query callers.
+- [x] **3. Separate ApiError response formatting from domain rules and keep SqlState database-specific.** Verify the same exception-to-response mappings after every move.
+- [x] **4. Review HealthController and HealthStatus.** Keep liveness independent of dependencies and verify PostgreSQL and Redis readiness. Preserve the Laravel facade and Symfony connection behavior.
+- [x] **5. Audit ApiAction, Laravel bootstrap files, Symfony Kernel, routes, services and security configuration.** Exercise all shared scripts in both containers. Check root exceptions and evaluate dependency checks such as Deptrac.
+- [x] **6. Verify the scenarios below.** Cover successful and rejected paths in both apps. Use plain PHP for isolated rules and real PostgreSQL sessions for database guarantees.
+- [x] **7. Close the migration.** Remove superseded entry points once callers have moved. Check stale references, record exceptions and link evidence from the parent checklist. Complete the [final architecture review](../../architecture-apply.md#5-verification-and-completion) and update the roadmap and ADR.
 
-## Proposed code ownership
+## Code ownership
 
-Review the current [Laravel](../../../../apps/laravel/src/) and [Symfony](../../../../apps/symfony/src/) sources. Keep bootstrap files in their framework locations. The names below are proposals. Keep simple operations small and introduce contracts only where callers need isolation.
+Review the current [Laravel](../../../../apps/laravel/src/) and [Symfony](../../../../apps/symfony/src/) sources. Keep bootstrap files in their framework locations. Keep simple operations small and introduce contracts only where callers need isolation.
 
 | Location | Responsibility |
 |---|---|
-| Shared/Domain | Only common value semantics such as Money qualify after consumer review. |
-| Shared/Presentation | Common pagination parsing and API error formatting stay at the HTTP boundary when identical. |
+| Shared/Domain | Money and Input provide common value and validation rules. |
+| Shared/Presentation | ApiError formats responses. HTTP parsers and WorkOrderQuery use limits in Shared/Application/Pagination. |
 | Shared/Infrastructure | SqlState belongs with database adapters. Keep it out of business rules. |
 | Framework bootstrap | Kernel, providers, route registration, health endpoints and runtime checks remain framework-specific. |
 

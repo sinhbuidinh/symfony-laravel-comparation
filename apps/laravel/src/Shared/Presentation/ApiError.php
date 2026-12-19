@@ -1,6 +1,6 @@
 <?php
 
-namespace App;
+namespace App\Shared\Presentation;
 
 use Symfony\Component\HttpFoundation\JsonResponse;
 

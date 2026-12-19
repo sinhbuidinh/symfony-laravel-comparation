@@ -36,6 +36,22 @@ final class HealthTest extends TestCase
         $this->assertHealth('ready', HealthStatus::Unavailable, 503);
     }
 
+    public function test_liveness_without_dependencies(): void
+    {
+        foreach (['DB_HOST', 'REDIS_HOST'] as $host) {
+            putenv($host.'=127.0.0.1');
+            $_ENV[$host] = $_SERVER[$host] = '127.0.0.1';
+        }
+        $this->assertHealth('live', HealthStatus::Live);
+    }
+
+    public function test_readiness_when_redis_is_unavailable(): void
+    {
+        putenv('REDIS_HOST=127.0.0.1');
+        $_ENV['REDIS_HOST'] = $_SERVER['REDIS_HOST'] = '127.0.0.1';
+        $this->assertHealth('ready', HealthStatus::Unavailable, 503);
+    }
+
     public function test_database_identity(): void
     {
         $pdo = new PDO('pgsql:host='.getenv('DB_HOST').';dbname='.getenv('DB_DATABASE'), getenv('DB_USERNAME'), getenv('DB_PASSWORD'));

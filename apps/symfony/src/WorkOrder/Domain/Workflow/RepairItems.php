@@ -2,9 +2,9 @@
 
 namespace App\WorkOrder\Domain\Workflow;
 
-use App\Money;
 use App\Pricing\Domain\Enum\LineKind;
-use App\Shared\Input;
+use App\Shared\Domain\Input;
+use App\Shared\Domain\Money;
 use DomainException;
 use InvalidArgumentException;
 

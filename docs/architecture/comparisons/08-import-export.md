@@ -60,3 +60,7 @@ For the first two rows, restore a schema-only pg_dump into a fresh database befo
 The large slowdown on freshly loaded schemas did not consistently recur on identical staged data. Laravel averaged 31.11 versus 31.35 seconds on clones. Symfony's committed times varied by over 13 seconds. These samples cannot establish a cause or throughput equivalence. Proceed with the stock extraction while retaining its existing SQL and locking. Capture query plans and repeat randomized trials before attributing the fresh-load difference to the module layout.
 
 After stock integration both CSV suites passed as part of the [final application checks](05-inventory.md#final-verification). The 100,000-row measurements above precede the stock wiring change.
+
+### Foundation smoke check
+
+On the foundation working tree based on `dcf43dc`, each app ran `php /scripts/benchmark-csv.php` with DB_DATABASE pointing to a temporary schema-only copy of its database. Both completed 100,000 rows with 605 queries, zero retries and zero failures. Symfony took 27.19 seconds with 6 MiB import peak and 567,120 additional export bytes. Laravel took 32.20 seconds with 18 MiB import peak and 556,744 additional export bytes. Both temporary databases were dropped. The application suites ran concurrently, so these single samples verify execution only. The controlled performance follow-up above remains open.

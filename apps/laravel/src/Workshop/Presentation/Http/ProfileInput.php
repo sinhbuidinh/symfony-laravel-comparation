@@ -2,7 +2,7 @@
 
 namespace App\Workshop\Presentation\Http;
 
-use App\Pagination;
+use App\Shared\Application\Pagination;
 use InvalidArgumentException;
 
 final class ProfileInput

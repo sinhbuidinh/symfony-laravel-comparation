@@ -2,7 +2,6 @@
 
 namespace App\Booking\Presentation\Http;
 
-use App\ApiError;
 use App\Booking\Application\BookingCommands;
 use App\Booking\Application\BookingQuery;
 use App\Booking\Domain\BookingInterval;
@@ -10,7 +9,8 @@ use App\Booking\Domain\BookingReason;
 use App\Booking\Domain\Enum\BookingAction;
 use App\Booking\Domain\Enum\BookingStatus;
 use App\Identity\Presentation\Http\StaffContext;
-use App\Pagination;
+use App\Shared\Application\Pagination;
+use App\Shared\Presentation\ApiError;
 use DateTimeImmutable;
 use DomainException;
 use Illuminate\Http\Request;

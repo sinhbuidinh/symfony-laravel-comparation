@@ -1,6 +1,5 @@
 <?php
 
-use App\Money;
 use App\Pricing\Application\CalculatePrice;
 use App\Pricing\Domain\Enum\DiscountType;
 use App\Pricing\Domain\Enum\PromotionCode;
@@ -9,6 +8,7 @@ use App\Pricing\Domain\Strategy\InsurancePricingStrategy;
 use App\Pricing\Domain\Strategy\MembershipPricingStrategy;
 use App\Pricing\Domain\Strategy\PromotionPricingStrategy;
 use App\Pricing\Domain\Strategy\StandardPricingStrategy;
+use App\Shared\Domain\Money;
 use PHPUnit\Framework\TestCase;
 
 final class PricingTest extends TestCase

@@ -2,8 +2,8 @@
 
 namespace App\Pricing\Domain;
 
-use App\Money;
 use App\Pricing\Domain\Enum\PromotionCode;
+use App\Shared\Domain\Money;
 
 final readonly class PricingContext
 {

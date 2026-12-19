@@ -2,8 +2,8 @@
 
 namespace App\Pricing\Domain\Strategy;
 
-use App\Money;
 use App\Pricing\Domain\PricingContext;
+use App\Shared\Domain\Money;
 
 final class StandardPricingStrategy implements PricingStrategyInterface
 {

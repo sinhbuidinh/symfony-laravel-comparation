@@ -6,7 +6,7 @@ use App\Invoice\Infrastructure\Persistence\InvoiceRepository;
 use App\Pricing\Application\CalculatePrice;
 use App\Pricing\Domain\Enum\LineKind;
 use App\Pricing\Domain\Enum\PromotionCode;
-use App\SqlState;
+use App\Shared\Infrastructure\SqlState;
 use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;

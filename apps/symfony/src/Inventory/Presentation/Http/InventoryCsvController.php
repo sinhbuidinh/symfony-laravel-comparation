@@ -2,11 +2,11 @@
 
 namespace App\Inventory\Presentation\Http;
 
-use App\ApiError;
 use App\Inventory\Application\Export\ExportInventory;
 use App\Inventory\Application\Import\GetImportProgress;
 use App\Inventory\Application\Import\ProcessInventoryChunk;
 use App\Inventory\Application\Import\UploadInventory;
+use App\Shared\Presentation\ApiError;
 use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\JsonResponse;
 use Symfony\Component\HttpFoundation\Request;

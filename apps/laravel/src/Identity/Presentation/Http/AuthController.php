@@ -2,10 +2,10 @@
 
 namespace App\Identity\Presentation\Http;
 
-use App\ApiError;
 use App\Identity\Application\AuthenticateUser;
 use App\Identity\Application\RegisterUser;
 use App\Identity\Application\RevokeSession;
+use App\Shared\Presentation\ApiError;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\JsonResponse;
 

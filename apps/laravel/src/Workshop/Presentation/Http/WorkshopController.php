@@ -2,7 +2,7 @@
 
 namespace App\Workshop\Presentation\Http;
 
-use App\ApiError;
+use App\Shared\Presentation\ApiError;
 use App\Workshop\Application\ProfileCommands;
 use App\Workshop\Application\ProfileConflict;
 use App\Workshop\Application\WorkshopRepositoryInterface;

@@ -2,13 +2,13 @@
 
 namespace App\Invoice\Presentation\Http;
 
-use App\ApiError;
 use App\Identity\Presentation\Http\StaffContext;
 use App\Invoice\Application\GenerateInvoice;
 use App\Invoice\Application\GetInvoice;
 use App\Invoice\Application\VoidInvoice;
-use App\Shared\Input;
-use App\SqlState;
+use App\Shared\Domain\Input;
+use App\Shared\Infrastructure\SqlState;
+use App\Shared\Presentation\ApiError;
 use DomainException;
 use InvalidArgumentException;
 use PDOException;

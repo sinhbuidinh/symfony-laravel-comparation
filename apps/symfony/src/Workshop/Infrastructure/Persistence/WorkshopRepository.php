@@ -2,7 +2,7 @@
 
 namespace App\Workshop\Infrastructure\Persistence;
 
-use App\SqlState;
+use App\Shared\Infrastructure\SqlState;
 use App\Workshop\Application\ProfileConflict;
 use App\Workshop\Application\WorkshopRepositoryInterface;
 use PDO;

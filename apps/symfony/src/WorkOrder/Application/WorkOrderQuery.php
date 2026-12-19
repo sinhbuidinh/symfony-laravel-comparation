@@ -2,8 +2,8 @@
 
 namespace App\WorkOrder\Application;
 
-use App\Pagination;
-use App\Shared\Input;
+use App\Shared\Application\Pagination;
+use App\Shared\Domain\Input;
 use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 use DomainException;
 use InvalidArgumentException;

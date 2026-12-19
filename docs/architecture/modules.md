@@ -1,6 +1,6 @@
 # Business modules and dependency rules
 
-[ADR-007](decisions/ADR-007-modular-monolith.md) defines the target. Existing flat classes can stay until their feature is migrated. Apply this guide to new work in both `apps/laravel/src/` and `apps/symfony/src/`. Keep each implementation independent.
+[ADR-007](decisions/ADR-007-modular-monolith.md) defines the target. Root classes are reserved for the [framework bootstrap and health probes](comparisons/00-foundation.md#foundation-migration). Apply this guide to new work in both `apps/laravel/src/` and `apps/symfony/src/`. Keep each implementation independent.
 
 ## Ownership
 
@@ -14,7 +14,7 @@
 | Pricing | Price calculation, discount policies and strategy selection | CalculatePrice, PricingEngine, PricingContext, PricingStrategyInterface, LineKind |
 | Invoice | Invoice lifecycle, lines and persisted totals | InvoiceRepository, InvoiceStatus |
 | Notification | Outbox delivery, retry and worker processing | EventType, PublishMessage, ConsumeMessage, ProcessMessage, RunNotifications |
-| Shared | Stable concepts with identical semantics across modules | Money, pagination and HTTP error mapping in their respective layers |
+| Shared | Stable concepts with identical semantics across modules | Domain owns Money and Input, Application owns pagination limits, Presentation owns ApiError and Infrastructure owns SqlState |
 
 Identity supplies the actor. The feature owning a resource defines its access rules, such as assigned-mechanic visibility in WorkOrder. Framework authorization adapters invoke those rules. Invoice consumes Pricing calculations. Producers record outbox entries atomically with business writes and Notification handles delivery.
 

@@ -7,9 +7,10 @@ use App\Booking\Domain\Enum\BookingStatus;
 use App\Booking\Infrastructure\Persistence\BookingRepository;
 use App\Identity\Domain\Enum\AuditAction;
 use App\Identity\Domain\Enum\StaffRole;
-use App\SqlState;
+use App\Shared\Infrastructure\SqlState;
 use App\Workshop\Domain\ProfileRules;
 use App\Workshop\Infrastructure\Persistence\ProfileLookup;
+use App\Workshop\Presentation\Http\ProfileInput;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
@@ -20,6 +21,14 @@ require_once __DIR__.'/StaffFixture.php';
 final class WorkshopTest extends TestCase
 {
     use StaffFixture;
+
+    public function test_pagination_limits(): void
+    {
+        self::assertSame(['', 1, 20], ProfileInput::pagination([]));
+        self::assertSame(['', 2147483647, 100], ProfileInput::pagination(['page' => '2147483647', 'per_page' => '100']));
+        $this->expectException(InvalidArgumentException::class);
+        ProfileInput::pagination(['per_page' => '101']);
+    }
 
     private function api(string $method, string $path, int $status, array $body = [], string $token = ''): array
     {

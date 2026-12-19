@@ -2,7 +2,7 @@
 
 namespace App\WorkOrder\Application;
 
-use App\Shared\Input;
+use App\Shared\Domain\Input;
 
 final readonly class CreateWorkOrder
 {

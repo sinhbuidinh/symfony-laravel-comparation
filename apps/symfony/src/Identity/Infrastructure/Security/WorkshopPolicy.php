@@ -5,7 +5,7 @@ namespace App\Identity\Infrastructure\Security;
 use App\ApiAction;
 use App\Identity\Domain\Enum\StaffRole;
 use App\Identity\Presentation\Http\StaffContext;
-use App\Shared\Input;
+use App\Shared\Domain\Input;
 use App\WorkOrder\Application\WorkOrderAccess;
 use App\WorkOrder\Application\WorkOrderQuery;
 use App\WorkOrder\Domain\Enum\WorkOrderStatus;

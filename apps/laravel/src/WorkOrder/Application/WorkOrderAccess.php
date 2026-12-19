@@ -3,7 +3,7 @@
 namespace App\WorkOrder\Application;
 
 use App\Identity\Domain\Enum\StaffRole;
-use App\Shared\Input;
+use App\Shared\Domain\Input;
 use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 use DomainException;
 

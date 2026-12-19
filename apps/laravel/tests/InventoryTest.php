@@ -6,7 +6,7 @@ use App\Inventory\Application\Stock\StockCommand;
 use App\Inventory\Domain\Enum\StockOperation;
 use App\Inventory\Infrastructure\Persistence\InventoryConnection;
 use App\Inventory\Infrastructure\Persistence\StockRepository;
-use App\SqlState;
+use App\Shared\Infrastructure\SqlState;
 use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 use Illuminate\Contracts\Http\Kernel;
 use Illuminate\Http\Request;

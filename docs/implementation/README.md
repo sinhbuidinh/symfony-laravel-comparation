@@ -1,6 +1,6 @@
 # Weekly Implementation Roadmap
 
-For existing features, follow the [architecture migration checklist](architecture-apply.md) across both applications. The [Inventory CSV pilot](../architecture/comparisons/08-import-export.md) is implemented in both apps. Stock movement and ledger code still use the original layout.
+For existing features, follow the [architecture migration checklist](architecture-apply.md) across both applications. Both apps have migrated the business modules, including [stock and ledger](../architecture/comparisons/05-inventory.md), and [Shared and bootstrap](../architecture/comparisons/00-foundation.md#foundation-migration). Keep framework-native experiments separate from the baseline and retain the [CSV performance follow-up](../architecture/comparisons/08-import-export.md).
 
 Thực hiện theo thứ tự. Mỗi tuần phải hoàn thành Symfony và Laravel, chạy cùng acceptance scenarios, rồi ghi comparison trước khi chuyển tuần tiếp theo.
 

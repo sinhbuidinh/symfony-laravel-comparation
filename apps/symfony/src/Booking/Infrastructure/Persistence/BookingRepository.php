@@ -7,7 +7,7 @@ use App\Booking\Application\BookingRepositoryInterface;
 use App\Booking\Domain\Booking;
 use App\Booking\Domain\Enum\BookingStatus;
 use App\Notification\Domain\Enum\EventType;
-use App\SqlState;
+use App\Shared\Infrastructure\SqlState;
 use App\Workshop\Infrastructure\Persistence\ProfileLookup;
 use DateTimeImmutable;
 use DomainException;

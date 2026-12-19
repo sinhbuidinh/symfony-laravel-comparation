@@ -2,9 +2,9 @@
 
 namespace App\Identity\Presentation\Http;
 
-use App\ApiError;
 use App\Identity\Infrastructure\Security\AuthProvider;
 use App\Identity\Infrastructure\Security\WorkshopPolicy;
+use App\Shared\Presentation\ApiError;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
 use Symfony\Component\HttpFoundation\JsonResponse;

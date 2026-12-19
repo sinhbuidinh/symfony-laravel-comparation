@@ -4,7 +4,7 @@ namespace App\Invoice\Application;
 
 use App\Invoice\Domain\InvoiceLifecycle;
 use App\Invoice\Domain\InvoiceStatus;
-use App\Shared\Input;
+use App\Shared\Domain\Input;
 use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 
 final readonly class VoidInvoice

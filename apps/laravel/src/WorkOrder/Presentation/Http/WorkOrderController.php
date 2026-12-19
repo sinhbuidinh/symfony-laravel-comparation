@@ -2,10 +2,10 @@
 
 namespace App\WorkOrder\Presentation\Http;
 
-use App\ApiError;
 use App\Identity\Presentation\Http\StaffContext;
-use App\Shared\Input;
-use App\SqlState;
+use App\Shared\Domain\Input;
+use App\Shared\Infrastructure\SqlState;
+use App\Shared\Presentation\ApiError;
 use App\WorkOrder\Application\AssignMechanic;
 use App\WorkOrder\Application\CreateWorkOrder;
 use App\WorkOrder\Application\TransitionWorkOrder;

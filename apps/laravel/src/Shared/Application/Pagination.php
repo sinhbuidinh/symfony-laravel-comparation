@@ -1,6 +1,6 @@
 <?php
 
-namespace App;
+namespace App\Shared\Application;
 
 final class Pagination
 {

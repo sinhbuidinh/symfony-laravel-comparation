@@ -2,8 +2,8 @@
 
 namespace App\Inventory\Presentation\Http;
 
-use App\ApiError;
-use App\SqlState;
+use App\Shared\Infrastructure\SqlState;
+use App\Shared\Presentation\ApiError;
 use DomainException;
 use Illuminate\Http\Request;
 use InvalidArgumentException;
