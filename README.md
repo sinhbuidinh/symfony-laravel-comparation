@@ -140,6 +140,8 @@ Stop with `docker compose down`. Keep the ignored `.env` with the persistent vol
 
 See the [foundation comparison](docs/architecture/comparisons/00-foundation.md) and [branch conventions](docs/implementation/git-workflow.md).
 
+See [one operation in Laravel and Symfony](docs/comparisons/README.md) for side-by-side implementation examples across all eight business domains.
+
 ## Local code coverage
 
 Run these commands from the repository root. The first command picks up the shared scripts mount for existing containers.
