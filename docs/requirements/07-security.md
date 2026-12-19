@@ -1,5 +1,7 @@
 # Requirement 07 — Authentication & Authorization
 
+Identity owns staff sessions and roles. Each resource module owns its access rules. See the [Week 6 mapping and acceptance examples](../implementation/week-06-security-import-export.md).
+
 ## Roles
 
 - ADMIN

@@ -1,0 +1,12 @@
+doctrine:
+  dbal:
+    driver: pdo_pgsql
+    server_version: '16.0'
+    host: '%env(DB_HOST)%'
+    dbname: '%env(DB_DATABASE)%'
+    user: '%env(DB_USERNAME)%'
+    password: '%env(DB_PASSWORD)%'
+
+doctrine_migrations:
+  migrations_paths:
+    DoctrineMigrations: '%kernel.project_dir%/migrations'

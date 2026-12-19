@@ -1,3 +1,132 @@
 services:
-  App\HealthController:
+  App\Notification\Application\Outbox:
+    class: App\Notification\Infrastructure\Persistence\PostgresOutbox
+    factory: ['App\Notification\Infrastructure\Persistence\PostgresOutbox', 'connect']
+  App\Notification\Application\ProcessMessage:
+    autowire: true
+  App\Notification\Application\PublishMessage:
+    autowire: true
+  App\Notification\Application\ConsumeMessage:
+    autowire: true
+  App\Notification\Infrastructure\Delivery\EmailProvider: ~
+  App\Notification\Presentation\Console\RunNotifications:
+    autowire: true
+    public: true
+  App\Pricing\Application\CalculatePrice: ~
+  App\Invoice\Application\InvoiceStore: '@App\Invoice\Infrastructure\Persistence\InvoiceRepository'
+  App\Invoice\Application\GenerateInvoice:
+    autowire: true
+  App\Invoice\Application\GetInvoice:
+    autowire: true
+  App\Invoice\Application\VoidInvoice:
+    autowire: true
+  App\Inventory\Application\Contract\ImportBatchRepositoryInterface: '@App\Inventory\Infrastructure\Persistence\ImportBatchRepository'
+  App\Inventory\Application\Contract\InventoryExportSource: '@App\Inventory\Infrastructure\Persistence\ImportBatchRepository'
+  App\Inventory\Application\Contract\InventoryReader: '@App\Inventory\Infrastructure\Csv\CsvReader'
+  App\Inventory\Application\Contract\InventoryWriter: '@App\Inventory\Infrastructure\Csv\CsvWriter'
+  App\Inventory\Domain\Service\InventoryRowValidator:
+    autowire: true
+  App\Inventory\Infrastructure\Csv\CsvReader:
+    autowire: true
+  App\Inventory\Infrastructure\Csv\CsvWriter:
+    autowire: true
+  App\Inventory\Infrastructure\Persistence\ImportBatchRepository:
+    autowire: true
+  App\Inventory\Application\Import\GetImportProgress:
+    autowire: true
+    public: true
+  App\Inventory\Application\Import\ProcessInventoryChunk:
+    autowire: true
+    public: true
+  App\Inventory\Application\Import\UploadInventory:
+    autowire: true
+    public: true
+  App\Inventory\Application\Export\ExportInventory:
+    autowire: true
+    public: true
+  App\Inventory\Presentation\Http\InventoryCsvController:
+    autowire: true
+    tags: [controller.service_arguments]
+  App\Inventory\Application\Contract\SparePartRepositoryInterface: '@App\Inventory\Infrastructure\Persistence\SparePartRepository'
+  App\Inventory\Application\Contract\StockRepositoryInterface: '@App\Inventory\Infrastructure\Persistence\StockRepository'
+  App\Inventory\Application\Contract\StockQueryInterface: '@App\Inventory\Infrastructure\Persistence\StockQuery'
+  App\Inventory\Infrastructure\Persistence\InventoryConnection:
+    autowire: true
+  App\Inventory\Infrastructure\Persistence\SparePartRepository:
+    autowire: true
+  App\Inventory\Infrastructure\Persistence\StockRepository:
+    autowire: true
+  App\Inventory\Infrastructure\Persistence\StockQuery:
+    autowire: true
+  App\Inventory\Application\Stock\ChangeStock:
+    autowire: true
+  App\Inventory\Application\SparePart\CreateSparePart:
+    autowire: true
+  App\Inventory\Application\SparePart\UpdateSparePart:
+    autowire: true
+  App\Inventory\Presentation\Http\SparePartController:
+    autowire: true
+    tags: [controller.service_arguments]
+  App\Inventory\Presentation\Http\StockController:
+    autowire: true
+    tags: [controller.service_arguments]
+  App\WorkOrder\Application\WorkOrderStore: '@App\WorkOrder\Infrastructure\Persistence\WorkOrderRepository'
+  App\WorkOrder\Infrastructure\Persistence\WorkOrderRepository: ~
+  App\WorkOrder\Application\CreateWorkOrder:
+    autowire: true
+  App\WorkOrder\Application\AssignMechanic:
+    autowire: true
+  App\WorkOrder\Application\TransitionWorkOrder:
+    autowire: true
+  App\WorkOrder\Application\WorkOrderQuery:
+    autowire: true
+  App\WorkOrder\Presentation\Http\WorkOrderController:
+    autowire: true
+    tags: [controller.service_arguments]
+  App\Booking\Infrastructure\Persistence\BookingRepository: ~
+  App\Booking\Application\BookingRepositoryInterface: '@App\Booking\Infrastructure\Persistence\BookingRepository'
+  App\Booking\Application\AvailabilityCheckerInterface: '@App\Booking\Infrastructure\Persistence\BookingRepository'
+  App\Booking\Application\BookingCommands:
+    autowire: true
+  App\Booking\Application\BookingQuery:
+    autowire: true
+  App\Booking\Presentation\Http\BookingController:
+    autowire: true
+    tags: [controller.service_arguments]
+  App\Workshop\Infrastructure\Persistence\WorkshopRepository: ~
+  App\Workshop\Application\WorkshopRepositoryInterface: '@App\Workshop\Infrastructure\Persistence\WorkshopRepository'
+  App\Workshop\Application\ProfileCommands:
+    autowire: true
+  App\Workshop\Presentation\Http\WorkshopController:
+    autowire: true
+    tags: [controller.service_arguments]
+  App\Bootstrap\Http\HealthController:
+    tags: [controller.service_arguments]
+  App\Invoice\Infrastructure\Persistence\InvoiceRepository: ~
+  App\Invoice\Presentation\Http\InvoiceController:
+    autowire: true
+    tags: [controller.service_arguments]
+  App\Identity\Infrastructure\Persistence\IdentityRepository: ~
+  App\Identity\Infrastructure\Security\NativeCredentials: ~
+  App\Identity\Application\StaffStore: '@App\Identity\Infrastructure\Persistence\IdentityRepository'
+  App\Identity\Application\SessionStore: '@App\Identity\Infrastructure\Persistence\IdentityRepository'
+  App\Identity\Application\Credentials: '@App\Identity\Infrastructure\Security\NativeCredentials'
+  App\Identity\Application\RegisterUser:
+    autowire: true
+    public: true
+  App\Identity\Application\AuthenticateUser:
+    autowire: true
+  App\Identity\Application\GetCurrentUser:
+    autowire: true
+  App\Identity\Application\RevokeSession:
+    autowire: true
+  App\Identity\Infrastructure\Security\StaffProvider:
+    autowire: true
+  App\Identity\Infrastructure\Security\WorkshopPolicy:
+    autowire: true
+  App\Identity\Infrastructure\Security\WorkshopVoter:
+    autowire: true
+    tags: [security.voter]
+  App\Identity\Presentation\Http\AuthController:
+    autowire: true
     tags: [controller.service_arguments]

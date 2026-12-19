@@ -50,7 +50,8 @@ paths:
           schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
       responses:
         "200":
-          description: Paginated customers
+          description: Customers ordered by ascending ID in data with page, per_page and total in meta
+        "422": { $ref: "#/components/responses/ValidationError" }
   /api/customers/{customerId}:
     parameters:
       - in: path
@@ -64,8 +65,15 @@ paths:
         "404": { $ref: "#/components/responses/NotFound" }
     patch:
       summary: Update customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CustomerFields" }
       responses:
         "200": { description: Customer updated }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
   /api/customers/{customerId}/vehicles:
     parameters:
@@ -75,24 +83,114 @@ paths:
         schema: { type: string }
     post:
       summary: Add vehicle to customer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VehicleFields"
+              required: [plate_number, make, model, year]
       responses:
         "201": { description: Vehicle created }
+        "422": { $ref: "#/components/responses/ValidationError" }
         "404": { $ref: "#/components/responses/NotFound" }
         "409": { $ref: "#/components/responses/Conflict" }
+    get:
+      summary: List vehicles by ascending ID
+      parameters:
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: per_page, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
+      responses:
+        "200": { description: "Vehicle array in data with page, per_page and total in meta" }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /api/vehicles/{vehicleId}:
+    parameters:
+      - { in: path, name: vehicleId, required: true, schema: { type: integer, minimum: 1 } }
+    get:
+      summary: Get vehicle
+      responses:
+        "200": { description: Vehicle detail including id and customer_id }
+        "404": { $ref: "#/components/responses/NotFound" }
+    patch:
+      summary: Update vehicle without changing ownership
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/VehicleFields" }
+      responses:
+        "200": { description: Vehicle updated }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /api/bookings:
     post:
       summary: Create booking
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [customer_id, vehicle_id, service_id, starts_at, ends_at]
+              properties:
+                customer_id: { type: integer, minimum: 1 }
+                vehicle_id: { type: integer, minimum: 1 }
+                service_id: { type: integer, minimum: 1 }
+                starts_at: { type: string, format: date-time }
+                ends_at: { type: string, format: date-time }
+                mechanic_id: { type: [integer, "null"], minimum: 1 }
+                actor_id: { type: integer, minimum: 1 }
+                reason: { type: string, minLength: 1 }
       responses:
         "201": { description: Booking created }
         "409": { $ref: "#/components/responses/Conflict" }
         "422": { $ref: "#/components/responses/ValidationError" }
     get:
       summary: Search bookings
+      parameters:
+        - { in: query, name: status, schema: { type: string, enum: [active, cancelled] } }
+        - { in: query, name: date, description: UTC start date, schema: { type: string, format: date } }
+        - { in: query, name: customer_id, schema: { type: integer, minimum: 1 } }
+        - { in: query, name: mechanic_id, schema: { type: integer, minimum: 1 } }
+        - { in: query, name: page, schema: { type: integer, minimum: 1, default: 1 } }
+        - { in: query, name: per_page, schema: { type: integer, minimum: 1, maximum: 100, default: 20 } }
       responses:
         "200": { description: Paginated bookings }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /api/bookings/{bookingId}:
+    get:
+      summary: Get booking
+      parameters:
+        - { in: path, name: bookingId, required: true, schema: { type: integer, minimum: 1 } }
+      responses:
+        "200": { description: Booking details }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /api/mechanics/{mechanicId}/availability:
+    get:
+      summary: Check mechanic availability for a half-open interval
+      parameters:
+        - { in: path, name: mechanicId, required: true, schema: { type: integer, minimum: 1 } }
+        - { in: query, name: starts_at, required: true, schema: { type: string, format: date-time } }
+        - { in: query, name: ends_at, required: true, schema: { type: string, format: date-time } }
+      responses:
+        "200": { description: Object with boolean available }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /api/bookings/{bookingId}/cancel:
     post:
       summary: Cancel booking
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason: { type: string, minLength: 1 }
+                actor_id: { type: integer, minimum: 1 }
       parameters:
         - in: path
           name: bookingId
@@ -100,10 +198,24 @@ paths:
           schema: { type: string }
       responses:
         "200": { description: Booking cancelled }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
         "409": { $ref: "#/components/responses/Conflict" }
   /api/bookings/{bookingId}/reschedule:
     post:
       summary: Reschedule booking
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [starts_at, ends_at]
+              properties:
+                starts_at: { type: string, format: date-time }
+                ends_at: { type: string, format: date-time }
+                actor_id: { type: integer, minimum: 1 }
+                reason: { type: string, minLength: 1 }
       parameters:
         - in: path
           name: bookingId
@@ -111,6 +223,8 @@ paths:
           schema: { type: string }
       responses:
         "200": { description: Booking rescheduled }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "422": { $ref: "#/components/responses/ValidationError" }
         "409": { $ref: "#/components/responses/Conflict" }
   /api/work-orders:
     post:
@@ -139,6 +253,52 @@ paths:
           schema: { type: string }
       responses:
         "200": { description: Ordered transition history }
+  /api/work-orders/{id}/invoice:
+    post:
+      summary: Issue one invoice for an unpaid work order awaiting payment
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [actor_id]
+              properties:
+                actor_id: { type: integer, minimum: 1 }
+                promotion: { type: string, enum: [SAVE5] }
+      responses:
+        "201": { description: Invoice snapshot with lines }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
+  /api/invoices/{invoiceId}/void:
+    post:
+      summary: Void an unpaid issued invoice
+      parameters:
+        - in: path
+          name: invoiceId
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [actor_id, reason]
+              properties:
+                actor_id: { type: integer, minimum: 1 }
+                reason: { type: string, minLength: 1 }
+      responses:
+        "200": { description: Invoice snapshot with lines }
+        "404": { $ref: "#/components/responses/NotFound" }
+        "409": { $ref: "#/components/responses/Conflict" }
+        "422": { $ref: "#/components/responses/ValidationError" }
   /api/invoices/{invoiceId}:
     get:
       summary: Get invoice snapshot
@@ -153,12 +313,23 @@ paths:
   /api/import-batches:
     post:
       summary: Upload spare-parts CSV import
+      description: Admin or manager. Stage UTF-8 CSV with header sku,name,unit or sku,name,unit,active. Run the worker or call resume until completed.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              required: [file]
+              properties:
+                file: { type: string, format: binary }
       responses:
         "202": { description: Import accepted }
         "422": { $ref: "#/components/responses/ValidationError" }
   /api/import-batches/{batchId}:
     get:
       summary: Get import progress
+      description: Status is pending, processing, interrupted or completed. A progress check detects a lost worker session. last_processed_row is the last committed data row including failures, or zero before processing.
       parameters:
         - in: path
           name: batchId
@@ -166,15 +337,273 @@ paths:
           schema: { type: string }
       responses:
         "200": { description: Import status and counters }
+        "404": { description: Unknown batch }
+  /api/import-batches/{batchId}/resume:
+    post:
+      summary: Resume after last_processed_row and process up to 500 pending rows
+      parameters:
+        - in: path
+          name: batchId
+          required: true
+          schema: { type: integer }
+      responses:
+        "200": { description: Batch status, last_processed_row, total_rows, processed_rows, success_rows and failed_rows }
+        "404": { description: Unknown batch }
+  /api/inventory.csv:
+    get:
+      summary: Stream the inventory report for admins and managers
+      responses:
+        "200":
+          description: CSV with sku, name, unit, active, quantity, reserved and available
+          content:
+            text/csv:
+              schema: { type: string }
+  /api/spare-parts:
+    post:
+      summary: Create a spare part
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [sku, name, unit]
+              properties:
+                sku: { type: string, minLength: 1 }
+                name: { type: string, minLength: 1 }
+                unit: { type: string, minLength: 1 }
+                active: { type: boolean }
+      responses:
+        "201":
+          description: Created part with zero stock
+        "409":
+          description: Duplicate SKU, conflicting key or insufficient stock
+        "422":
+          description: Invalid input or work order reference
+  /api/spare-parts/{id}:
+    patch:
+      summary: Update catalogue fields
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              minProperties: 1
+              properties:
+                sku: { type: string, minLength: 1 }
+                name: { type: string, minLength: 1 }
+                unit: { type: string, minLength: 1 }
+                active: { type: boolean }
+      responses:
+        "200":
+          description: Updated part
+        "404":
+          description: Part or reservation not found
+        "409":
+          description: Duplicate SKU, conflicting key or insufficient stock
+        "422":
+          description: Invalid input or work order reference
+  /api/spare-parts/{id}/balance:
+    get:
+      summary: Read on-hand and reserved units
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Quantity, reserved, available, active and version
+        "404":
+          description: Part or reservation not found
+  /api/spare-parts/{id}/ledger:
+    get:
+      summary: List stock changes in version order
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Array of ledger entries
+        "404":
+          description: Part or reservation not found
+  /api/spare-parts/{id}/receive:
+    post:
+      summary: Receive stock
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [idempotency_key, quantity]
+              properties:
+                idempotency_key: { type: string, minLength: 1 }
+                quantity: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Ledger entry including reservation_id when applicable. Replaying the same key and command returns the original entry.
+        "404":
+          description: Part or reservation not found
+        "409":
+          description: Duplicate SKU, conflicting key or insufficient stock
+        "422":
+          description: Invalid input or work order reference
+  /api/spare-parts/{id}/reserve:
+    post:
+      summary: Reserve available stock for a work order
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [idempotency_key, quantity, work_order_id]
+              properties:
+                idempotency_key: { type: string, minLength: 1 }
+                quantity: { type: integer, minimum: 1 }
+                work_order_id: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Ledger entry including reservation_id when applicable. Replaying the same key and command returns the original entry.
+        "404":
+          description: Part or reservation not found
+        "409":
+          description: Duplicate SKU, conflicting key or insufficient stock
+        "422":
+          description: Invalid input or work order reference
+  /api/spare-parts/{id}/consume:
+    post:
+      summary: Consume reserved units
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [idempotency_key, quantity, reservation_id]
+              properties:
+                idempotency_key: { type: string, minLength: 1 }
+                quantity: { type: integer, minimum: 1 }
+                reservation_id: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Ledger entry including reservation_id when applicable. Replaying the same key and command returns the original entry.
+        "404":
+          description: Part or reservation not found
+        "409":
+          description: Duplicate SKU, conflicting key or insufficient stock
+        "422":
+          description: Invalid input or work order reference
+  /api/spare-parts/{id}/release:
+    post:
+      summary: Release all remaining reserved units
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [idempotency_key, reservation_id]
+              properties:
+                idempotency_key: { type: string, minLength: 1 }
+                reservation_id: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Ledger entry including reservation_id when applicable. Replaying the same key and command returns the original entry.
+        "404":
+          description: Part or reservation not found
+        "409":
+          description: Duplicate SKU, conflicting key or insufficient stock
+        "422":
+          description: Invalid input or work order reference
+  /api/spare-parts/{id}/return:
+    post:
+      summary: Restore previously consumed units to available stock
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema: { type: integer, minimum: 1 }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [idempotency_key, quantity, reservation_id]
+              properties:
+                idempotency_key: { type: string, minLength: 1 }
+                quantity: { type: integer, minimum: 1 }
+                reservation_id: { type: integer, minimum: 1 }
+      responses:
+        "200":
+          description: Ledger entry including reservation_id when applicable. Replaying the same key and command returns the original entry.
+        "404":
+          description: Part or reservation not found
+        "409":
+          description: Duplicate SKU, conflicting key or insufficient stock
+        "422":
+          description: Invalid input or work order reference
 components:
   schemas:
     CreateCustomerRequest:
-      type: object
+      $ref: "#/components/schemas/CustomerFields"
       required: [name, email, phone]
+    CustomerFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
       properties:
         name: { type: string, minLength: 1, maxLength: 150 }
-        email: { type: string, format: email }
+        email: { type: string, format: email, maxLength: 254, description: Unique after trimming and lowercasing }
         phone: { type: string, minLength: 5, maxLength: 30 }
+    VehicleFields:
+      type: object
+      additionalProperties: false
+      minProperties: 1
+      properties:
+        plate_number:
+          type: string
+          description: Unique across customers. Uppercase ASCII letters and digits only after removing whitespace, periods and hyphens. Normalized length 1 to 20.
+        make: { type: string, minLength: 1, maxLength: 100 }
+        model: { type: string, minLength: 1, maxLength: 100 }
+        year: { type: integer, minimum: 1886, description: At most next calendar year }
     Error:
       type: object
       required: [type, message]

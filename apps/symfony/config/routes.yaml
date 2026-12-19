@@ -1,8 +1,130 @@
+work_order_orders:
+  path: /api/work-orders
+  methods: [GET, POST]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::WorkOrders->value
+work_order_detail:
+  path: /api/work-orders/{id}
+  methods: [GET]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::ViewOrder->value
+work_order_history:
+  path: /api/work-orders/{id}/history
+  methods: [GET]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::OrderHistory->value
+work_order_assign:
+  path: /api/work-orders/{id}/assignments
+  methods: [POST]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::AssignMechanic->value
+work_order_transition:
+  path: /api/work-orders/{id}/transitions
+  methods: [POST]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::TransitionOrder->value
+bookings:
+  path: /api/bookings
+  methods: [GET, POST]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::Bookings->value
+booking:
+  path: /api/bookings/{id}
+  methods: [GET]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::Bookings->value
+cancel:
+  path: /api/bookings/{id}/cancel
+  methods: [POST]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::CancelBooking->value
+reschedule:
+  path: /api/bookings/{id}/reschedule
+  methods: [POST]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::RescheduleBooking->value
+availability:
+  path: /api/mechanics/{id}/availability
+  methods: [GET]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::MechanicAvailability->value
 live:
   path: /health/live
   methods: [GET]
-  controller: App\HealthController::live
+  controller: !php/enum App\Bootstrap\Http\ApiAction::Live->value
 ready:
   path: /health/ready
   methods: [GET]
-  controller: App\HealthController::ready
+  controller: !php/enum App\Bootstrap\Http\ApiAction::Ready->value
+customers:
+  path: /api/customers
+  methods: [GET, POST]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::Customers->value
+customer:
+  path: /api/customers/{id}
+  methods: [GET, PATCH]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::Customer->value
+vehicles:
+  path: /api/customers/{id}/vehicles
+  methods: [GET, POST]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::Vehicles->value
+vehicle:
+  path: /api/vehicles/{id}
+  methods: [GET, PATCH]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::Vehicle->value
+invoice_generate:
+  path: /api/work-orders/{id}/invoice
+  methods: [POST]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::GenerateInvoice->value
+invoice_detail:
+  path: /api/invoices/{id}
+  methods: [GET]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::ViewInvoice->value
+invoice_void:
+  path: /api/invoices/{id}/void
+  methods: [POST]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::VoidInvoice->value
+UploadImport:
+  path: /api/import-batches
+  methods: [POST]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::UploadImport->value
+ImportProgress:
+  path: /api/import-batches/{batchId}
+  methods: [GET]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::ImportProgress->value
+ResumeImport:
+  path: /api/import-batches/{batchId}/resume
+  methods: [POST]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::ResumeImport->value
+ExportInventory:
+  path: /api/inventory.csv
+  methods: [GET]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::ExportInventory->value
+inventory_create:
+  path: /api/spare-parts
+  methods: [POST]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::CreatePart->value
+inventory_update:
+  path: /api/spare-parts/{id}
+  methods: [PATCH]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::UpdatePart->value
+inventory_balance:
+  path: /api/spare-parts/{id}/balance
+  methods: [GET]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::StockBalance->value
+inventory_ledger:
+  path: /api/spare-parts/{id}/ledger
+  methods: [GET]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::StockLedger->value
+inventory_stock:
+  path: /api/spare-parts/{id}/{operation}
+  methods: [POST]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::ChangeStock->value
+  requirements:
+    operation: !php/const App\Inventory\Domain\Enum\StockOperation::PATTERN
+auth_login:
+  path: /api/auth/login
+  methods: [POST]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::Login->value
+auth_register:
+  path: /api/auth/register
+  methods: [POST]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::Register->value
+auth_me:
+  path: /api/auth/me
+  methods: [GET]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::CurrentUser->value
+auth_logout:
+  path: /api/auth/logout
+  methods: [POST]
+  controller: !php/enum App\Bootstrap\Http\ApiAction::Logout->value
