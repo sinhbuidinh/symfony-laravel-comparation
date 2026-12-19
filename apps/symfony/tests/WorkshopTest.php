@@ -9,6 +9,8 @@ use App\Booking\Infrastructure\Persistence\BookingRepository;
 use App\Kernel;
 use App\SqlState;
 use App\StaffRole;
+use App\Workshop\Domain\ProfileRules;
+use App\Workshop\Infrastructure\Persistence\ProfileLookup;
 use PHPUnit\Framework\Attributes\RunTestsInSeparateProcesses;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\HttpFoundation\Request;
@@ -205,6 +207,14 @@ final class WorkshopTest extends TestCase
         }
     }
 
+    public function test_profile_rules_preserve_omissions_and_reject_null(): void
+    {
+        self::assertSame(['email' => 'a@example.org'], ProfileRules::customer(['email' => ' A@Example.org '], true));
+        self::assertSame(['plate_number' => 'AB12'], ProfileRules::vehicle(['plate_number' => ' a.b-1 2 '], true));
+        $this->expectException(InvalidArgumentException::class);
+        ProfileRules::vehicle(['make' => null], true);
+    }
+
     public function test_customer_and_vehicle_lifecycle(): void
     {
         $db = new PDO('pgsql:host='.getenv('DB_HOST').';dbname='.getenv('DB_DATABASE'), getenv('DB_USERNAME'), getenv('DB_PASSWORD'));
@@ -235,6 +245,10 @@ final class WorkshopTest extends TestCase
             $this->api(Request::METHOD_POST, $list, 422, ['year' => 1800] + $vehicle);
             $car = $this->api(Request::METHOD_POST, $list, 201, $vehicle);
             self::assertSame('AB'.strtoupper($token).'1', $car['plate_number']);
+            self::assertTrue(ProfileLookup::ownsVehicle($db, $first['id'], $car['id']));
+            self::assertFalse(ProfileLookup::ownsVehicle($db, $second['id'], $car['id']));
+            self::assertSame(['id', 'customer_id', 'plate_number', 'make', 'model', 'year'], array_keys($car));
+            $this->assertPlateContention($db, $first['id'], $second['id'], $token);
             $detail = 'vehicles/'.$car['id'];
             self::assertSame($car, $this->api(Request::METHOD_GET, $detail, 200));
             $secondList = 'customers/'.$second['id'].'/vehicles';
@@ -244,16 +258,38 @@ final class WorkshopTest extends TestCase
             self::assertSame([$next], $this->api(Request::METHOD_GET, $list.'?per_page=1&page=2', 200)['data']);
             $this->api(Request::METHOD_PATCH, $detail, 409, ['plate_number' => $token]);
             $this->api(Request::METHOD_PATCH, $detail, 422, ['customer_id' => $second['id']]);
+            $this->api(Request::METHOD_PATCH, $detail, 422, ['make' => null]);
+            self::assertSame($car, $this->api(Request::METHOD_GET, $detail, 200));
             self::assertSame(array_replace($car, ['year' => 2021]), $this->api(Request::METHOD_PATCH, $detail, 200, ['year' => 2021]));
+            $db->beginTransaction();
             try {
                 $db->prepare('DELETE FROM customers WHERE id=?')->execute([$first['id']]);
                 self::fail('Expected restricted deletion');
             } catch (PDOException $e) {
                 self::assertSame(SqlState::ForeignKeyViolation->value, $e->getCode());
+            } finally {
+                $db->rollBack();
             }
         } finally {
             $db->prepare('DELETE FROM vehicles WHERE customer_id IN (SELECT id FROM customers WHERE email IN (?,?))')->execute([$email, $other]);
             $db->prepare('DELETE FROM customers WHERE email IN (?,?)')->execute([$email, $other]);
+        }
+    }
+
+    private function assertPlateContention(PDO $db, int $first, int $second, string $token): void
+    {
+        $other = new PDO('pgsql:host='.getenv('DB_HOST').';dbname='.getenv('DB_DATABASE'), getenv('DB_USERNAME'), getenv('DB_PASSWORD'));
+        $other->exec("SET lock_timeout='250ms'");
+        $sql = "INSERT INTO vehicles(customer_id,plate_number,make,model,year) VALUES (?,?,'Honda','City',2020)";
+        $db->beginTransaction();
+        try {
+            $db->prepare($sql)->execute([$first, ProfileRules::vehicle(['plate_number' => 'r- '.$token], true)['plate_number']]);
+            $other->prepare($sql)->execute([$second, ProfileRules::vehicle(['plate_number' => 'R.'.strtoupper($token)], true)['plate_number']]);
+            self::fail('Expected the unique index to block a concurrent insert.');
+        } catch (PDOException $e) {
+            self::assertSame(SqlState::LockNotAvailable->value, $e->getCode());
+        } finally {
+            $db->rollBack();
         }
     }
 }

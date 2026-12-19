@@ -72,8 +72,11 @@ services:
   App\Booking\Presentation\Http\BookingController:
     autowire: true
     tags: [controller.service_arguments]
-  App\WorkshopRepository: ~
-  App\WorkshopController:
+  App\Workshop\Infrastructure\Persistence\WorkshopRepository: ~
+  App\Workshop\Application\WorkshopRepositoryInterface: '@App\Workshop\Infrastructure\Persistence\WorkshopRepository'
+  App\Workshop\Application\ProfileCommands:
+    autowire: true
+  App\Workshop\Presentation\Http\WorkshopController:
     autowire: true
     tags: [controller.service_arguments]
   App\HealthController:

@@ -2,6 +2,7 @@
 
 namespace App;
 
+use App\Workshop\Infrastructure\Persistence\ProfileLookup;
 use InvalidArgumentException;
 use PDO;
 
@@ -47,7 +48,7 @@ final class Accounts
                     throw new InvalidArgumentException('Bootstrap requires an empty user table and ADMIN role.');
                 }
             }
-            if ($id && ! $this->row('SELECT id FROM mechanics WHERE active AND id=? FOR SHARE', [$id])) {
+            if ($id && ! ProfileLookup::activeMechanic($this->db, $id)) {
                 throw new InvalidArgumentException('Active mechanic required.');
             }
             $user = $this->row('INSERT INTO staff_users(email,password_hash,role,mechanic_id) VALUES(?,?,?,?) ON CONFLICT DO NOTHING RETURNING id,email,role,mechanic_id', [strtolower($email), password_hash($password, PASSWORD_DEFAULT), $role->value, $id]);

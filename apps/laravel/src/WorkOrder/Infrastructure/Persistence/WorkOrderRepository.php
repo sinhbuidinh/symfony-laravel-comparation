@@ -7,6 +7,7 @@ use App\EventType;
 use App\InvoiceStatus;
 use App\WorkOrder\Application\WorkOrderStore;
 use App\WorkOrder\Domain\Enum\WorkOrderStatus;
+use App\Workshop\Infrastructure\Persistence\ProfileLookup;
 use DomainException;
 use Illuminate\Support\Facades\DB;
 use InvalidArgumentException;
@@ -81,7 +82,7 @@ final class WorkOrderRepository implements WorkOrderStore
 
     public function activeMechanic(?int $id): void
     {
-        if (! $id || ! $this->rows('SELECT id FROM mechanics WHERE id = ? AND active FOR SHARE', [$id])) {
+        if (! $id || ! ProfileLookup::activeMechanic($this->connection(), $id)) {
             throw new DomainException('An active mechanic is required.');
         }
     }

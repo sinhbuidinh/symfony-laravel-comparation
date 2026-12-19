@@ -8,6 +8,7 @@ use App\Booking\Domain\Booking;
 use App\Booking\Domain\Enum\BookingStatus;
 use App\EventType;
 use App\SqlState;
+use App\Workshop\Infrastructure\Persistence\ProfileLookup;
 use DateTimeImmutable;
 use DomainException;
 use Illuminate\Support\Facades\DB;
@@ -89,7 +90,7 @@ final class BookingRepository implements AvailabilityCheckerInterface, BookingRe
 
     public function ownsVehicle(int $customer, int $vehicle): bool
     {
-        return (bool) $this->rows('SELECT id FROM vehicles WHERE id=? AND customer_id=?', [$vehicle, $customer]);
+        return ProfileLookup::ownsVehicle($this->db, $customer, $vehicle);
     }
 
     public function activeService(int $service): bool
@@ -99,7 +100,7 @@ final class BookingRepository implements AvailabilityCheckerInterface, BookingRe
 
     public function requireMechanic(string $id): void
     {
-        if (! $this->rows('SELECT id FROM mechanics WHERE id=? AND active FOR SHARE', [$id])) {
+        if (! ProfileLookup::activeMechanic($this->db, $id)) {
             throw new InvalidArgumentException('Unknown or inactive mechanic.');
         }
     }

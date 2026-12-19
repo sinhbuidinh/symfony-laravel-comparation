@@ -1,16 +1,23 @@
 <?php
 
-namespace App;
+namespace App\Workshop\Domain;
 
 use InvalidArgumentException;
 
-final class ProfileInput
+final class ProfileRules
 {
-    public static function validate(array $input, bool $vehicle, bool $partial): array
+    public static function customer(array $input, bool $partial): array
     {
-        $limits = $vehicle
-            ? ['plate_number' => 20, 'make' => 100, 'model' => 100, 'year' => 4]
-            : ['name' => 150, 'email' => 254, 'phone' => 30];
+        return self::validate($input, ['name' => 150, 'email' => 254, 'phone' => 30], $partial);
+    }
+
+    public static function vehicle(array $input, bool $partial): array
+    {
+        return self::validate($input, ['plate_number' => 20, 'make' => 100, 'model' => 100, 'year' => 4], $partial);
+    }
+
+    private static function validate(array $input, array $limits, bool $partial): array
+    {
         if (! $input || array_diff_key($input, $limits)) {
             throw new InvalidArgumentException('Supply only editable fields.');
         }

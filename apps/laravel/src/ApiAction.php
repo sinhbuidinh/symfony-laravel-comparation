@@ -7,6 +7,7 @@ use App\Inventory\Presentation\Http\InventoryCsvController;
 use App\Inventory\Presentation\Http\SparePartController;
 use App\Inventory\Presentation\Http\StockController;
 use App\WorkOrder\Presentation\Http\WorkOrderController;
+use App\Workshop\Presentation\Http\WorkshopController;
 
 enum ApiAction: string
 {
