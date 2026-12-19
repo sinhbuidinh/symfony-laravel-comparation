@@ -2,9 +2,9 @@
 
 namespace App\Identity\Infrastructure\Persistence;
 
-use App\AuditAction;
 use App\Identity\Application\SessionStore;
 use App\Identity\Application\StaffStore;
+use App\Identity\Domain\Enum\AuditAction;
 use App\Identity\Domain\Enum\StaffRole;
 use App\Identity\Domain\Registration;
 use App\Workshop\Infrastructure\Persistence\ProfileLookup;

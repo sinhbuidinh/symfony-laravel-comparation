@@ -1,6 +1,6 @@
 <?php
 
-namespace App;
+namespace App\Notification\Presentation\Console;
 
 enum NotificationCommand: string
 {

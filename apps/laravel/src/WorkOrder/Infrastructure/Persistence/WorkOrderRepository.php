@@ -3,8 +3,8 @@
 namespace App\WorkOrder\Infrastructure\Persistence;
 
 use App\Booking\Domain\Enum\BookingStatus;
-use App\EventType;
 use App\Invoice\Domain\InvoiceStatus;
+use App\Notification\Domain\Enum\EventType;
 use App\WorkOrder\Application\WorkOrderStore;
 use App\WorkOrder\Domain\Enum\WorkOrderStatus;
 use App\Workshop\Infrastructure\Persistence\ProfileLookup;

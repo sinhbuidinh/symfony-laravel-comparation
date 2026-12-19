@@ -1,36 +1,30 @@
-# Notification migration plan
+# Notification migration
 
-**Planned · Step 8 of 9.** Follow [Identity](../identity/README.md) in the [migration order](../../architecture-apply.md#4-migrate-the-remaining-business-capabilities). Begin with phase 1 when this step is reached.
+**Complete · Step 8 of 9.** See [verification and event mapping](../../../architecture/comparisons/06-notification.md#migration-evidence). Continue with [Shared and bootstrap](../shared/README.md).
 
-NotificationWorker combines reminder scheduling, claiming, publication, consumption and recovery. [notifications.php](../../../../scripts/notifications.php) parses commands and contacts the email provider. Use an isolated database and a controlled provider double for tests. Preserve at-least-once delivery and stable idempotency keys.
-
-## Instructions for contributors and AI agents
-
-1. Read the [requirements](../../../requirements/06-notification.md), [module rules](../../../architecture/modules.md) and [comparison](../../../architecture/comparisons/06-notification.md). Check the working tree and existing evidence before editing.
-2. Resume at the first unchecked phase. Finish both frameworks before advancing. If one is complete, verify its evidence and work on the other. Keep PHP implementations separate.
-3. **Before lint, tests or framework commands**, complete the [wiring checklist](../../architecture-apply.md#before-running-checks) in both apps. Update namespaces, controllers, imports, tests, fixtures, providers, routes, service registrations and CLI callers together. Refresh affected Symfony caches after the move. Preserve public contracts, permissions, database guarantees and framework versions. Record discrepancies with requirements separately.
-4. Record focused checks for each changed behavior in both apps. Run the full scripts once at feature completion. On failure, isolate the change and leave the phase open with a reproducible next action.
+[notifications.php](../../../../scripts/notifications.php) boots the selected framework and resolves RunNotifications. Each app owns its implementation. Test against isolated PostgreSQL fixtures with a controlled provider. Delivery is at least once and requires an idempotent provider.
 
 ## Execution order
 
-- [ ] **1. Trace each EventType from producer to handler.** Record payload shape, ordering, deduplication key and transaction owner. Review AuditAction with Identity and keep audit records distinct from delivery events.
-- [ ] **2. Move NotificationCommand to console presentation.** Preserve publish, consume, work, reminders, failed and retry UUID, including UTC handling, environment settings, output and exit codes.
-- [ ] **3. Separate outbox recording from publication.** Keep producer writes on the original business transaction. Preserve PostgreSQL SKIP LOCKED claims, 60-second leases and ownership checks on completion.
-- [ ] **4. Extract consumption and provider delivery.** Keep the same message identity through duplicate publication, redelivery and timeouts. Preserve five attempts and exponential backoff starting at five seconds.
-- [ ] **5. Extract reminder scheduling, failed-message inspection and replay.** Preserve the 24-hour window and cancellation handling. Exercise all commands against controlled fixtures in both containers.
-- [ ] **6. Verify the scenarios below.** Cover successful and rejected paths in both apps. Use plain PHP for isolated rules and real PostgreSQL sessions for database guarantees.
-- [ ] **7. Close the migration.** Remove superseded entry points once callers have moved. Check stale references, record exceptions and link evidence from the parent checklist. Continue with [Shared and bootstrap](../shared/README.md).
+- [x] **1. Trace each EventType from producer to handler.** Record payload shape, ordering, deduplication key and transaction owner. Review AuditAction with Identity and keep audit records distinct from delivery events.
+- [x] **2. Move NotificationCommand to console presentation.** Preserve publish, consume, work, reminders, failed and retry UUID, including UTC handling, environment settings, output and exit codes.
+- [x] **3. Separate outbox recording from publication.** Keep producer writes on the original business transaction. Preserve PostgreSQL SKIP LOCKED claims, 60-second leases and ownership checks on completion.
+- [x] **4. Extract consumption and provider delivery.** Keep the same message identity through duplicate publication, redelivery and timeouts. Preserve five attempts and exponential backoff starting at five seconds.
+- [x] **5. Extract reminder scheduling, failed-message inspection and replay.** Preserve the 24-hour window and cancellation handling. Exercise all commands against controlled fixtures in both containers.
+- [x] **6. Verify the scenarios below.** Cover successful and rejected paths in both apps. Use plain PHP for isolated rules and real PostgreSQL sessions for database guarantees.
+- [x] **7. Close the migration.** Remove superseded entry points once callers have moved. Check stale references, record exceptions and link evidence from the parent checklist. Continue with [Shared and bootstrap](../shared/README.md).
 
-## Proposed code ownership
+## Code ownership
 
-Review the current [Laravel](../../../../apps/laravel/src/) and [Symfony](../../../../apps/symfony/src/) sources. Use `src/Notification/` in each application. The names below are proposals. Keep simple operations small and introduce contracts only where callers need isolation.
+See [Laravel](../../../../apps/laravel/src/Notification/) and [Symfony](../../../../apps/symfony/src/Notification/).
 
 | Location | Responsibility |
 |---|---|
-| Application | RecordOutboxMessage, PublishOutboxMessage, ConsumeNotificationMessage, ScheduleReminders and retry operations coordinate delivery. |
-| Infrastructure/Persistence | Outbox storage manages claims, lease recovery, retry timestamps and failed-message records. |
-| Infrastructure/Delivery | Publication and email adapters handle transport errors and preserve idempotency keys. |
-| Presentation/Console | NotificationCommand and the shared CLI select operations and format results. |
+| Domain/Enum | EventType defines the producer contract. Identity owns AuditAction separately. |
+| Application | PublishMessage renders email. ConsumeMessage checks reminders and sends stored messages. ProcessMessage coordinates claims, retries and completion through Outbox. |
+| Infrastructure/Persistence | PostgresOutbox implements Outbox. Scheduling, inspection and replay each use one SQL statement. Producers record events on their existing transaction. |
+| Infrastructure/Delivery | EmailProvider posts JSON with the event UUID as the idempotency key. |
+| Presentation/Console | NotificationCommand and RunNotifications select operations, format results and run the polling loop. |
 
 ## Acceptance scenarios
 

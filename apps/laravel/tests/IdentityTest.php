@@ -1,6 +1,6 @@
 <?php
 
-use App\AuditAction;
+use App\Identity\Domain\Enum\AuditAction;
 use App\Identity\Domain\Enum\StaffRole;
 use App\Identity\Domain\Registration;
 use PHPUnit\Framework\TestCase;

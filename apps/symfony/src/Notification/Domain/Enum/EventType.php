@@ -1,6 +1,6 @@
 <?php
 
-namespace App;
+namespace App\Notification\Domain\Enum;
 
 enum EventType: string
 {

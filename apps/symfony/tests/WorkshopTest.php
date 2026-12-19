@@ -1,11 +1,11 @@
 <?php
 
-use App\AuditAction;
 use App\Booking\Domain\Booking;
 use App\Booking\Domain\BookingInterval;
 use App\Booking\Domain\Enum\BookingAction;
 use App\Booking\Domain\Enum\BookingStatus;
 use App\Booking\Infrastructure\Persistence\BookingRepository;
+use App\Identity\Domain\Enum\AuditAction;
 use App\Identity\Domain\Enum\StaffRole;
 use App\Kernel;
 use App\SqlState;

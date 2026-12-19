@@ -13,7 +13,7 @@
 | Inventory | Parts, SKU rules, stock movements, CSV batches and reports | [ChangeStock, StockQuery and StockOperation](comparisons/05-inventory.md), [Inventory CSV use cases](comparisons/08-import-export.md) |
 | Pricing | Price calculation, discount policies and strategy selection | CalculatePrice, PricingEngine, PricingContext, PricingStrategyInterface, LineKind |
 | Invoice | Invoice lifecycle, lines and persisted totals | InvoiceRepository, InvoiceStatus |
-| Notification | Outbox delivery, retry and worker processing | NotificationWorker, NotificationCommand |
+| Notification | Outbox delivery, retry and worker processing | EventType, PublishMessage, ConsumeMessage, ProcessMessage, RunNotifications |
 | Shared | Stable concepts with identical semantics across modules | Money, pagination and HTTP error mapping in their respective layers |
 
 Identity supplies the actor. The feature owning a resource defines its access rules, such as assigned-mechanic visibility in WorkOrder. Framework authorization adapters invoke those rules. Invoice consumes Pricing calculations. Producers record outbox entries atomically with business writes and Notification handles delivery.

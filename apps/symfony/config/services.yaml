@@ -1,4 +1,17 @@
 services:
+  App\Notification\Application\Outbox:
+    class: App\Notification\Infrastructure\Persistence\PostgresOutbox
+    factory: ['App\Notification\Infrastructure\Persistence\PostgresOutbox', 'connect']
+  App\Notification\Application\ProcessMessage:
+    autowire: true
+  App\Notification\Application\PublishMessage:
+    autowire: true
+  App\Notification\Application\ConsumeMessage:
+    autowire: true
+  App\Notification\Infrastructure\Delivery\EmailProvider: ~
+  App\Notification\Presentation\Console\RunNotifications:
+    autowire: true
+    public: true
   App\Pricing\Application\CalculatePrice: ~
   App\Invoice\Application\InvoiceStore: '@App\Invoice\Infrastructure\Persistence\InvoiceRepository'
   App\Invoice\Application\GenerateInvoice:
